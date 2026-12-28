@@ -9,6 +9,7 @@ from group_support_bot.shared.contracts import (
     Group,
     GroupMember,
     IncomingMessage,
+    KnownIssue,
     MessageOutcome,
     MessageStatus,
     OutgoingReply,
@@ -42,18 +43,43 @@ def incoming_message(
     )
 
 
-class FakeModel:
-    """Answers with a fixed label, or raises a fixed error."""
+LOGIN_ISSUE = KnownIssue(
+    known_issue_id="login-error-500",
+    problem="The login page shows error 500",
+    solution="Please clear the cookies.",
+)
 
-    def __init__(self, answer: str | RetryableError) -> None:
-        self._answer = answer
+
+class FakeModel:
+    """Gives fixed answers in order, and repeats the last one. An error is raised instead."""
+
+    def __init__(self, *answers: str | RetryableError) -> None:
+        self._answers = list(answers)
         self.texts: list[str] = []
 
     async def choose(self, instructions: str, text: str, options: Sequence[str]) -> str:
         self.texts.append(text)
-        if isinstance(self._answer, RetryableError):
-            raise self._answer
-        return self._answer
+        answer = self._answers.pop(0) if len(self._answers) > 1 else self._answers[0]
+        if isinstance(answer, RetryableError):
+            raise answer
+        return answer
+
+
+class FakeSource:
+    """Knows a fixed list of issues, or raises a fixed error."""
+
+    def __init__(
+        self, known_issues: Sequence[KnownIssue] = (), error: RetryableError | None = None
+    ) -> None:
+        self._known_issues = list(known_issues)
+        self._error = error
+        self.tenant_ids: list[str] = []
+
+    async def find_known_issues(self, tenant_id: str, text: str) -> list[KnownIssue]:
+        self.tenant_ids.append(tenant_id)
+        if self._error is not None:
+            raise self._error
+        return self._known_issues
 
 
 class FakeStore:
@@ -112,6 +138,11 @@ class FakeStore:
 
     async def save_outcome(self, message: StoredMessage, outcome: MessageOutcome) -> None:
         self.outcomes[message.message_id] = outcome
+
+    async def has_answered_with(
+        self, message: StoredMessage, known_issue_id: str, within_days: int
+    ) -> bool:
+        return any(outcome.known_issue_id == known_issue_id for outcome in self.outcomes.values())
 
     async def claim_next_reply(self) -> OutgoingReply | None:
         return self.waiting_replies.pop(0) if self.waiting_replies else None

@@ -72,12 +72,17 @@ class Settings(BaseSettings):
     model_name: str = "qwen3.5:4b"
     tool_server_url: str
     readiness_timeout_seconds: PositiveFloat = 2
-    # Long, because the first answer includes loading the model.
-    model_timeout_seconds: PositiveFloat = 120
+    tool_timeout_seconds: PositiveFloat = 10
+    # Long, because the first answer includes loading the model, which took 95 s on a full laptop.
+    model_timeout_seconds: PositiveFloat = 300
     model_context_tokens: PositiveInt = 8192
 
     message_max_characters: PositiveInt = 4096
     message_page_size: PositiveInt = 100
+
+    # A person who reports the same known issue again within this time gets a person, not the same
+    # solution once more.
+    repeated_solution_days: PositiveInt = 7
 
     sorting_max_attempts: PositiveInt = 3
     sorting_retry_seconds: PositiveFloat = 10

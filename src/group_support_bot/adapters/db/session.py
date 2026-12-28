@@ -1,10 +1,15 @@
 """The async database engine and a reachability check."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
+
+from group_support_bot.shared.errors import ReasonCode, RetryableError
 
 
 def create_engine(
@@ -23,6 +28,16 @@ def create_engine(
             "connect_args": {"timeout": timeout_seconds, "command_timeout": timeout_seconds},
         }
     return create_async_engine(database_url, pool_size=pool_size, pool_pre_ping=True, **limits)
+
+
+@asynccontextmanager
+async def open_transaction(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    """A session that is saved at the end. An unreachable database becomes a RetryableError."""
+    try:
+        async with AsyncSession(engine, expire_on_commit=False) as session, session.begin():
+            yield session
+    except (OperationalError, InterfaceError, PoolTimeoutError, OSError) as error:
+        raise RetryableError(ReasonCode.DEPENDENCY_UNAVAILABLE, type(error).__name__) from error
 
 
 async def is_database_reachable(engine: AsyncEngine) -> bool:

@@ -19,6 +19,9 @@ services:
   # Runs the model on the processor. `make up GPU=1` adds docker-compose.gpu.yml for an NVIDIA card.
   ollama:
     image: ollama/ollama:0.40.26
+    environment:
+      # Keep the model in memory (about 6 GB). Loading it again can take more than a minute.
+      OLLAMA_KEEP_ALIVE: "-1"
     ports: ["127.0.0.1:11434:11434"]
     volumes: [models:/root/.ollama]
     healthcheck:
@@ -26,13 +29,14 @@ services:
       interval: 5s
       retries: 10
 
-  # The MCP server: same image as the bot, different command. It gets no .env on purpose, so it
-  # sees none of the bot's settings, the database password included.
+  # The MCP server: same image as the bot, different command. It gets no .env on purpose, and a
+  # database login of its own that can read the known issues only (tools-role.sql).
   mcp:
     build: .
-    command: ["uvicorn", "support_tools.server:app", "--host", "0.0.0.0", "--port", "8100", "--log-config", "src/group_support_bot/shared/uvicorn_log_config.json"]
+    command: ["uvicorn", "--factory", "support_tools.server:create_app", "--host", "0.0.0.0", "--port", "8100", "--log-config", "src/group_support_bot/shared/uvicorn_log_config.json"]
     environment:
       TOOLS_ALLOWED_HOSTS: '["mcp:*", "localhost:*", "127.0.0.1:*"]'
+      TOOLS_DATABASE_URL: postgresql+asyncpg://support_tools:support-tools-local@postgres:5432/group_support_bot
     ports: ["127.0.0.1:8100:8100"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8100/healthz', timeout=2)"]

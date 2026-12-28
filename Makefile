@@ -13,11 +13,14 @@ endif
 COMPOSE := docker compose -f deploy/local/docker-compose.yml $(if $(GPU),-f deploy/local/docker-compose.gpu.yml) --project-directory . --env-file .env
 MODELS_VOLUME := group-support-bot-models
 NETWORK := group-support-bot_default
+# After the migrations, which `up` runs: the MCP server's own database login.
+TOOLS_ROLE := $(COMPOSE) exec -T postgres psql -q -v ON_ERROR_STOP=1 -U group_support_bot -d group_support_bot < deploy/local/tools-role.sql
+known_issues ?= deploy/local/demo-known-issues.json
 
 CODE := src tests migrations evaluation
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up model demo whatsapp-group whatsapp tunnel tunnel-address tunnel-down evaluate down reset logs fmt lint types imports test check it migrate migration db-check smoke sonar-up sonar ci
+.PHONY: help setup up model demo known-issues whatsapp-group whatsapp tunnel tunnel-address tunnel-down evaluate down reset logs fmt lint types imports test check it migrate migration db-check smoke sonar-up sonar ci
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -33,13 +36,18 @@ setup: ## First-time setup: .env, dependencies, git hooks
 up: ## Start the local stack (bot, MCP server, model server, Postgres)
 	@docker volume create $(MODELS_VOLUME) > /dev/null
 	BUILDX_BAKE_ENTITLEMENTS_FS=0 $(COMPOSE) up -d --build --wait
+	@$(TOOLS_ROLE)
 
 model: ## Download the model, once (needs `make up`)
 	@. ./.env && $(COMPOSE) exec ollama ollama pull "$$SUPPORT_MODEL_NAME"
 
 demo: ## Create or update the simulated group (needs `make up`)
 	uv run python -m group_support_bot.app.load_group deploy/local/demo-group.json
+	@$(MAKE) --no-print-directory known-issues
 	@echo "Open http://localhost:8000/simulator"
+
+known-issues: ## Replace a client's known issues: make known-issues known_issues=data/known-issues.json
+	uv run python -m group_support_bot.app.load_known_issues $(known_issues)
 
 # ---------- WhatsApp, see docs/whatsapp-setup.md ----------
 whatsapp-group: ## Create or update the WhatsApp chat from data/whatsapp-group.json
@@ -48,6 +56,7 @@ whatsapp-group: ## Create or update the WhatsApp chat from data/whatsapp-group.j
 whatsapp: ## Start the stack with the WhatsApp webhook (needs the SUPPORT_WHATSAPP_ secrets in .env)
 	@docker volume create $(MODELS_VOLUME) > /dev/null
 	BUILDX_BAKE_ENTITLEMENTS_FS=0 $(COMPOSE) --profile whatsapp up -d --build --wait
+	@$(TOOLS_ROLE)
 
 tunnel: ## Open the webhook to the internet and show its address (needs `make whatsapp`)
 	$(COMPOSE) --profile whatsapp --profile tunnel up -d --no-deps --force-recreate tunnel
@@ -117,8 +126,9 @@ smoke: ## Run the Postman collection against the local API (needs `make up`)
 		run group-support-bot.postman_collection.json -e local.postman_environment.json \
 		--env-var baseUrl=http://api:8000
 
-evaluate: ## Score the model on made-up messages, about 4 minutes on a processor (needs `make up` and `make model`)
+evaluate: ## Score the model on made-up messages, about 8 minutes on a processor (needs `make up` and `make model`)
 	uv run python evaluation/score_triage.py
+	uv run python evaluation/score_lookup.py
 
 # ---------- code quality ----------
 sonar-up: ## Start SonarQube and create the project, gate and token

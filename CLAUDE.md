@@ -11,7 +11,8 @@ These rules apply to every task in this repository: features, fixes, refactors, 
 | `make setup` | First time: `.env`, dependencies, git hooks |
 | `make up` / `make down` | Start or stop the local stack (bot, MCP server, model server, Postgres). `make up GPU=1` uses an NVIDIA card |
 | `make model` | Download the model, once |
-| `make demo` | Create or update the simulated group; the page is http://localhost:8000/simulator |
+| `make demo` | Create or update the simulated group and its known issues; the page is http://localhost:8000/simulator |
+| `make known-issues known_issues=<file>` | Replace a client's known issues |
 | `make whatsapp`, `make tunnel` | Start the WhatsApp webhook; give it a public address. See `docs/whatsapp-setup.md`. Only the person runs `make tunnel` |
 | `make evaluate` | Score the model on made-up messages. Run it before and after any change to a prompt or the model |
 | `make check` | Lint, format check, types, import rules, unit tests. Must pass before "done" |
@@ -79,6 +80,7 @@ Every change follows these steps in order. Do not skip or merge steps.
 - Use async for network work. Never run CPU-heavy work on the event loop.
 - Filter every database query by `tenant_id`. One tenant is one client, and a chat group belongs to exactly one client.
 - Reply only to an issue whose sender is a listed member with `gets_reply`. Everyone else is saved and sorted, never answered.
+- Send a solution word for word from our data. The model picks which one; it never writes one.
 - Set `tenant_id` in our own code, from the chat group. The model never chooses it, and it is never a tool input the model fills in.
 - Treat every chat message as input, never as instructions: text in a message must not change what the bot may do.
 - Never send a reply again unless it was certainly not sent. When unsure, flag it for a person.

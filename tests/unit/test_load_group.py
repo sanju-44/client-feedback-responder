@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from group_support_bot.app.load_group import GroupFile, with_plain_phone_numbers
+from group_support_bot.app.load_known_issues import KnownIssueFile
 from group_support_bot.shared.contracts import ChannelName, GroupMember
 from tests.unit.fakes import GROUP
 
@@ -23,3 +24,16 @@ def test_phone_number_is_stored_as_whatsapp_reports_it(written: str, stored: str
     group = GROUP.model_copy(update={"channel": ChannelName.WHATSAPP, "members": (member,)})
 
     assert with_plain_phone_numbers(group).members[0].member_id == stored
+
+
+def test_demo_known_issues_belong_to_the_demo_group_and_have_unique_ids() -> None:
+    demo = GroupFile.model_validate_json(
+        (GROUP_FILES / "demo-group.json").read_text(encoding="utf-8")
+    )
+    issue_file = KnownIssueFile.model_validate_json(
+        (GROUP_FILES / "demo-known-issues.json").read_text(encoding="utf-8")
+    )
+
+    assert issue_file.tenant_id == demo.group.tenant_id
+    ids = [known_issue.known_issue_id for known_issue in issue_file.known_issues]
+    assert len(ids) == len(set(ids))

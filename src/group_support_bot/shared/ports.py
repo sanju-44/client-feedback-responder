@@ -13,6 +13,7 @@ from group_support_bot.shared.contracts import (
     FailedDelivery,
     Group,
     IncomingMessage,
+    KnownIssue,
     MessageOutcome,
     OutgoingReply,
     StoredMessage,
@@ -39,6 +40,12 @@ class ChannelWebhook(Protocol):
 class LanguageModel(Protocol):
     async def choose(self, instructions: str, text: str, options: Sequence[str]) -> str:
         """The one option that fits the text. Raises RetryableError when there is no answer."""
+        ...
+
+
+class KnownIssueSource(Protocol):
+    async def find_known_issues(self, tenant_id: str, text: str) -> list[KnownIssue]:
+        """Known issues of this client that may match the text, the likeliest first."""
         ...
 
 
@@ -69,6 +76,12 @@ class MessageStore(Protocol):
 
     async def save_outcome(self, message: StoredMessage, outcome: MessageOutcome) -> None:
         """Finishes a message and posts its reply, together. Does nothing if already finished."""
+        ...
+
+    async def has_answered_with(
+        self, message: StoredMessage, known_issue_id: str, within_days: int
+    ) -> bool:
+        """Whether this sender got the same solution in this group before."""
         ...
 
     async def claim_next_reply(self) -> OutgoingReply | None:

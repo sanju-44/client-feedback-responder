@@ -57,6 +57,17 @@ class GroupMemberRow(Base):
     gets_reply: Mapped[bool]
 
 
+class KnownIssueRow(Base):
+    """A known problem of one client, and its solution."""
+
+    __tablename__ = "known_issues"
+
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.tenant_id"), primary_key=True)
+    known_issue_id: Mapped[str] = mapped_column(primary_key=True)
+    problem: Mapped[str]
+    solution: Mapped[str]
+
+
 class MessageRow(Base):
     """A message in a group, the bot's replies included."""
 
@@ -86,3 +97,5 @@ class MessageRow(Base):
     failed_attempts: Mapped[int] = mapped_column(server_default="0")
     reply_to_message_id: Mapped[str | None] = mapped_column(ForeignKey("messages.message_id"))
     delivery_status: Mapped[str | None]
+    # The known issue whose solution this message got. It may have been removed since.
+    known_issue_id: Mapped[str | None]

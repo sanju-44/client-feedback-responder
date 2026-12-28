@@ -94,6 +94,14 @@ class StoredMessage(_Contract):
     delivery_status: DeliveryStatus | None
 
 
+class KnownIssue(_Contract):
+    """A problem of one client that has a solution. The solution is sent word for word."""
+
+    known_issue_id: str
+    problem: str
+    solution: str
+
+
 class MessageOutcome(_Contract):
     """How a message ended. No label means the model could not sort it."""
 
@@ -101,6 +109,7 @@ class MessageOutcome(_Contract):
     needs_person: bool
     reply_text: str | None = None
     reply_delivery: DeliveryStatus | None = None
+    known_issue_id: str | None = None
 
 
 class OutgoingReply(_Contract):

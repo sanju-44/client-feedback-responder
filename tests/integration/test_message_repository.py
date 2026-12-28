@@ -17,7 +17,8 @@ from group_support_bot.shared.contracts import (
     MessageStatus,
 )
 from group_support_bot.shared.errors import ReasonCode, RetryableError
-from tests.unit.fakes import incoming_message
+from group_support_bot.shared.settings import get_settings
+from tests.unit.fakes import FakeSource, incoming_message
 
 pytestmark = pytest.mark.integration
 
@@ -130,7 +131,9 @@ async def test_real_model_sorts_an_issue_and_the_reply_is_posted(
     try:
         result = FlowResult.FINISHED
         while result is not FlowResult.NOTHING_WAITING:
-            result = await process_next_message(repository, wiring.get_language_model(), 1)
+            result = await process_next_message(
+                repository, wiring.get_language_model(), FakeSource(), get_settings()
+            )
     finally:
         await wiring.close_connections()
 
@@ -214,3 +217,22 @@ async def test_reply_that_never_arrived_is_flagged_in_its_own_group_only(
     issue, failed = await repository.list_messages(group, limit=10)
     assert failed.delivery_status is DeliveryStatus.FAILED
     assert issue.needs_person
+
+
+async def test_same_solution_is_remembered_for_its_sender_only(
+    repository: MessageRepository,
+) -> None:
+    group = await saved_group(repository)
+    outcome = ISSUE_WITH_REPLY.model_copy(update={"known_issue_id": "login-error-500"})
+    first = await repository.save_message(group, incoming_message(), gets_reply=True)
+    await repository.save_outcome(first, outcome)
+    again = await repository.save_message(
+        group, incoming_message(channel_message_id="m2"), gets_reply=True
+    )
+    from_meera = await repository.save_message(
+        group, incoming_message(sender_id="meera", channel_message_id="m3"), gets_reply=True
+    )
+
+    assert await repository.has_answered_with(again, "login-error-500", within_days=7)
+    assert not await repository.has_answered_with(again, "another-issue", within_days=7)
+    assert not await repository.has_answered_with(from_meera, "login-error-500", within_days=7)

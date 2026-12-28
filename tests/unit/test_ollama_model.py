@@ -59,3 +59,27 @@ async def test_model_server_failure_can_be_tried_again(
         await model_answering(answer).choose("Sort it.", "It broke", ["issue"])
 
     assert raised.value.reason is ReasonCode.DEPENDENCY_UNAVAILABLE
+
+
+async def test_loading_uses_the_same_context_size_as_answering() -> None:
+    """With another size, Ollama would load the model a second time."""
+    requests: list[dict[str, object]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return chat_response('{"choice": "issue"}')
+
+    model = model_answering(answer)
+    await model.load()
+    await model.choose("Sort it.", "It broke", ["issue"])
+
+    loading, answering = requests
+    assert loading["messages"] == []
+    options = answering["options"]
+    assert isinstance(options, dict)
+    assert loading["options"] == {"num_ctx": options["num_ctx"]}
+
+
+async def test_failed_loading_can_be_tried_again() -> None:
+    with pytest.raises(RetryableError):
+        await model_answering(refuse_connection).load()

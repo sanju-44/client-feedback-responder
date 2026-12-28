@@ -7,7 +7,8 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from group_support_bot.adapters.db.session import create_engine, is_database_reachable
-from group_support_bot.adapters.mcp_tool_server import is_tool_server_reachable
+from group_support_bot.adapters.known_issue_repository import KnownIssueRepository
+from group_support_bot.adapters.mcp_tool_server import McpToolServer, is_tool_server_reachable
 from group_support_bot.adapters.message_repository import MessageRepository
 from group_support_bot.adapters.ollama_model import OllamaModel, is_model_ready
 from group_support_bot.adapters.whatsapp_channel import WhatsAppChannel, WhatsAppWebhook
@@ -46,6 +47,17 @@ def get_language_model() -> OllamaModel:
 @lru_cache
 def get_message_store() -> MessageRepository:
     return MessageRepository(get_engine())
+
+
+@lru_cache
+def get_known_issue_repository() -> KnownIssueRepository:
+    return KnownIssueRepository(get_engine())
+
+
+@lru_cache
+def get_known_issue_source() -> McpToolServer:
+    settings = get_settings()
+    return McpToolServer(settings.tool_server_url, settings.tool_timeout_seconds)
 
 
 @lru_cache

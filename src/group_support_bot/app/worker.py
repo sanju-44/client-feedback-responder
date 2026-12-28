@@ -10,20 +10,30 @@ from group_support_bot.app.main import load_settings_or_exit
 from group_support_bot.app.wiring import (
     close_connections,
     get_chat_channel,
+    get_known_issue_source,
     get_language_model,
     get_message_store,
 )
 from group_support_bot.pipeline.message_flow import FlowResult, process_next_message
 from group_support_bot.pipeline.reply_delivery import deliver_next_reply
-from group_support_bot.shared.errors import StageError
+from group_support_bot.shared.errors import RetryableError, StageError
 from group_support_bot.shared.log_events import LogEvent, scrub_error, scrub_stack
 from group_support_bot.shared.logging import configure_logging
-from group_support_bot.shared.ports import ChatChannel, LanguageModel, MessageStore
+from group_support_bot.shared.ports import (
+    ChatChannel,
+    KnownIssueSource,
+    LanguageModel,
+    MessageStore,
+)
 from group_support_bot.shared.settings import Settings
 
 
 async def work_once(
-    store: MessageStore, model: LanguageModel, channel: ChatChannel | None, settings: Settings
+    store: MessageStore,
+    model: LanguageModel,
+    source: KnownIssueSource,
+    channel: ChatChannel | None,
+    settings: Settings,
 ) -> float:
     """Sends one reply, sorts one message, and returns how many seconds to wait before the next.
 
@@ -33,7 +43,7 @@ async def work_once(
     try:
         if channel is not None:
             results.add(await deliver_next_reply(store, channel, settings.sorting_max_attempts))
-        results.add(await process_next_message(store, model, settings.sorting_max_attempts))
+        results.add(await process_next_message(store, model, source, settings))
     except StageError as error:
         structlog.get_logger().warning(LogEvent.WORKER_PAUSED, reason_code=error.reason)
         return settings.sorting_retry_seconds
@@ -54,14 +64,26 @@ async def run_worker(settings: Settings) -> None:
     logger = structlog.get_logger()
     logger.info(LogEvent.SERVICE_STARTED, environment=settings.environment)
     try:
+        await _load_model()
         while True:
             pause = await work_once(
-                get_message_store(), get_language_model(), get_chat_channel(), settings
+                get_message_store(),
+                get_language_model(),
+                get_known_issue_source(),
+                get_chat_channel(),
+                settings,
             )
             await asyncio.sleep(pause)
     finally:
         logger.info(LogEvent.SERVICE_STOPPING)
         await close_connections()
+
+
+async def _load_model() -> None:
+    try:
+        await get_language_model().load()
+    except RetryableError as error:  # the first message tries again
+        structlog.get_logger().warning(LogEvent.MODEL_NOT_LOADED, reason_code=error.reason)
 
 
 def main() -> None:

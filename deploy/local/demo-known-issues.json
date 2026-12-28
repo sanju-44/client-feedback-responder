@@ -1,0 +1,15 @@
+{
+  "tenant_id": "ten_demo",
+  "known_issues": [
+    { "known_issue_id": "login-error-500", "problem": "The login page shows error 500", "solution": "Please clear the browser's cookies for our site and sign in again. The error comes from an old session." },
+    { "known_issue_id": "otp-missing", "problem": "The one-time password (OTP) by SMS does not arrive", "solution": "Please wait two minutes and choose \"Resend code\". If your number changed, update it under Profile, Phone number first." },
+    { "known_issue_id": "excel-export-empty", "problem": "The Excel export is an empty file", "solution": "Please choose a date range before exporting. Without one, the file is empty." },
+    { "known_issue_id": "sms-twice", "problem": "Customers receive the same SMS twice", "solution": "Please open Settings, Notifications, and keep only one of \"SMS\" and \"SMS and email\" switched on." },
+    { "known_issue_id": "report-old-numbers", "problem": "The monthly report shows old numbers", "solution": "Please choose \"Refresh\" at the top of the report. It keeps the last numbers until you do." },
+    { "known_issue_id": "photo-upload-crash", "problem": "The mobile app crashes when a photo is uploaded", "solution": "Please update the app to the newest version in your phone's app store. Older versions cannot handle large photos." },
+    { "known_issue_id": "invoice-total", "problem": "The invoice total differs from the order total", "solution": "The invoice includes delivery costs, the order page does not. You can see them under \"Cost details\" on the invoice." },
+    { "known_issue_id": "reset-mail-missing", "problem": "The password reset email does not arrive", "solution": "Please look in the spam folder first. If it is not there, ask your administrator to check the email address in your profile." },
+    { "known_issue_id": "add-user-denied", "problem": "Adding a new user fails with permission denied", "solution": "Only administrators can add users. Your administrator can do it, or give you the role under Settings, Roles." },
+    { "known_issue_id": "dates-one-day-off", "problem": "Dates are shown one day too early or too late", "solution": "Please set your time zone under Profile, Region, and reload the page." }
+  ]
+}

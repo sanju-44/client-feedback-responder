@@ -3,6 +3,7 @@
 import json
 from collections.abc import Sequence
 from http import HTTPStatus
+from typing import Any
 
 import httpx
 import structlog
@@ -24,6 +25,17 @@ class OllamaModel:
         self._model_name = model_name
         self._context_tokens = context_tokens
 
+    async def load(self) -> None:
+        """Loads the model into memory, so that the first message does not wait for it."""
+        await self._post(
+            {
+                "model": self._model_name,
+                "messages": [],
+                "stream": False,
+                "options": {"num_ctx": self._context_tokens},
+            }
+        )
+
     async def choose(self, instructions: str, text: str, options: Sequence[str]) -> str:
         """The option that fits the text. The answer's shape is enforced, so it is one of them."""
         choice = {"type": "string", "enum": list(options)}
@@ -38,11 +50,7 @@ class OllamaModel:
                 {"role": "user", "content": text},
             ],
         }
-        try:
-            response = await self._client.post(self._chat_url, json=request)
-            response.raise_for_status()
-        except httpx.HTTPError as error:
-            raise RetryableError(ReasonCode.DEPENDENCY_UNAVAILABLE, type(error).__name__) from error
+        response = await self._post(request)
         try:
             answer = response.json()
             chosen = str(json.loads(answer["message"]["content"])["choice"])
@@ -55,6 +63,14 @@ class OllamaModel:
             duration_ms=answer.get("total_duration", 0) // _NANOSECONDS_PER_MS,
         )
         return chosen
+
+    async def _post(self, request: dict[str, Any]) -> httpx.Response:
+        try:
+            response = await self._client.post(self._chat_url, json=request)
+            response.raise_for_status()
+        except httpx.HTTPError as error:
+            raise RetryableError(ReasonCode.DEPENDENCY_UNAVAILABLE, type(error).__name__) from error
+        return response
 
 
 async def is_model_ready(client: httpx.AsyncClient, model_url: str, model_name: str) -> bool:

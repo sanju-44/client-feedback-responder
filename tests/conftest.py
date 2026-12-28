@@ -24,6 +24,8 @@ CACHED_FACTORIES = (
     wiring.get_model_client,
     wiring.get_language_model,
     wiring.get_message_store,
+    wiring.get_known_issue_repository,
+    wiring.get_known_issue_source,
     wiring.get_whatsapp_client,
     wiring.get_chat_channel,
     wiring.get_channel_webhook,

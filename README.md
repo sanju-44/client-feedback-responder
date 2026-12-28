@@ -2,7 +2,7 @@
 
 Reads a group chat shared by a client and our team, and replies to issues from the people it is told to serve. A local AI model sorts and answers the messages, and an MCP server gives it our data. Messages come from a simulated group on your laptop, or from WhatsApp.
 
-**State:** a simulated group works: messages are saved, sorted into issue, suggestion or other, and issues from listed people get a “noted, a person will look” reply. Answers from our own data come next.
+**State:** a simulated group works: messages are saved, sorted into issue, suggestion or other, and issues from listed people get the solution of a known issue, or a “noted, a person will look” reply.
 
 ## Start here
 
@@ -23,7 +23,7 @@ Needs Docker Desktop, [uv](https://docs.astral.sh/uv/) and `make`. On Windows, u
 make setup     # once: .env, virtual environment and dependencies, git hooks
 make up        # bot, MCP server, model server, Postgres
 make model     # once: downloads the model (3.3 GB)
-make demo      # once: creates the simulated group
+make demo      # once: creates the simulated group and its known issues
 make check     # lint, types, import rules, unit tests
 make it        # integration tests against the stack
 make smoke     # Postman collection against the API
@@ -38,6 +38,10 @@ The first `make up` downloads several GB of images. With an NVIDIA card, use `ma
 Open http://localhost:8000/simulator, choose who you are and write a message. The label appears when the model has sorted it.
 
 Who gets replies is set in `deploy/local/demo-group.json` with `gets_reply`. Change it, then run `make demo` again. Use made-up names only: the file is in git.
+
+The bot answers from the known issues in `deploy/local/demo-known-issues.json`. Change them and run `make demo` again. For a real client, keep the list in `data/` and run `make known-issues known_issues=data/known-issues.json`; its `tenant_id` must be the one in the group's file. The client reads the solutions as they are, so keep internal details out.
+
+The model stays in memory and uses about 6 GB while the stack runs. `make down` frees it.
 
 For real WhatsApp messages, follow `docs/whatsapp-setup.md`.
 

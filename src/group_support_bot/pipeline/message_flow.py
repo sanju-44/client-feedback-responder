@@ -1,21 +1,24 @@
-"""Takes the next waiting message through triage and reply."""
+"""Takes the next waiting message through triage, lookup and reply."""
 
 from enum import StrEnum
 
 import structlog
 
 from group_support_bot.modules.intake import api as intake
+from group_support_bot.modules.lookup import api as lookup
 from group_support_bot.modules.reply import api as reply
 from group_support_bot.modules.triage import api as triage
 from group_support_bot.shared.contracts import (
     ChannelName,
     DeliveryStatus,
+    KnownIssue,
     MessageOutcome,
     StoredMessage,
 )
 from group_support_bot.shared.errors import RetryableError
 from group_support_bot.shared.log_events import LogEvent
-from group_support_bot.shared.ports import LanguageModel, MessageStore
+from group_support_bot.shared.ports import KnownIssueSource, LanguageModel, MessageStore
+from group_support_bot.shared.settings import Settings
 
 
 class FlowResult(StrEnum):
@@ -25,7 +28,7 @@ class FlowResult(StrEnum):
 
 
 async def process_next_message(
-    store: MessageStore, model: LanguageModel, max_attempts: int
+    store: MessageStore, model: LanguageModel, source: KnownIssueSource, settings: Settings
 ) -> FlowResult:
     """Sorts the oldest waiting message and replies if it should. One failure is one attempt."""
     message = await store.next_waiting_message()
@@ -34,23 +37,53 @@ async def process_next_message(
     try:
         label = await triage.sort_message(message.text, model)
     except RetryableError as error:
-        await _record_failure(message, error, store, max_attempts)
+        await _record_failure(message, error, store, settings.sorting_max_attempts)
         return FlowResult.FAILED
-    reply_text = reply.write_reply(message, label)
-    has_reply = reply_text is not None
-    await store.save_outcome(
-        message,
-        MessageOutcome(
+    outcome = MessageOutcome(label=label, needs_person=False)
+    if reply.is_reply_due(message, label):
+        known_issue = await _find_new_solution(message, store, model, source, settings)
+        outcome = MessageOutcome(
             label=label,
-            needs_person=has_reply,
-            reply_text=reply_text,
-            reply_delivery=await _first_delivery_status(message, store) if has_reply else None,
-        ),
-    )
+            needs_person=known_issue is None,
+            reply_text=reply.write_reply(message, known_issue),
+            reply_delivery=await _first_delivery_status(message, store),
+            known_issue_id=None if known_issue is None else known_issue.known_issue_id,
+        )
+    await store.save_outcome(message, outcome)
     structlog.get_logger().info(
-        LogEvent.MESSAGE_SORTED, message_id=message.message_id, label=label, has_reply=has_reply
+        LogEvent.MESSAGE_SORTED,
+        message_id=message.message_id,
+        label=label,
+        has_reply=outcome.reply_text is not None,
+        known_issue_id=outcome.known_issue_id,
     )
     return FlowResult.FINISHED
+
+
+async def _find_new_solution(
+    message: StoredMessage,
+    store: MessageStore,
+    model: LanguageModel,
+    source: KnownIssueSource,
+    settings: Settings,
+) -> KnownIssue | None:
+    """A known issue whose solution this person has not just been given. None means that a person
+    has to look, which is also the answer when the lookup fails: the sender should not wait for it.
+    """
+    logger = structlog.get_logger()
+    try:
+        known_issue = await lookup.find_known_issue(message.tenant_id, message.text, source, model)
+    except RetryableError as error:
+        logger.warning(
+            LogEvent.LOOKUP_FAILED, message_id=message.message_id, reason_code=error.reason
+        )
+        return None
+    if known_issue is not None and await store.has_answered_with(
+        message, known_issue.known_issue_id, settings.repeated_solution_days
+    ):
+        logger.info(LogEvent.LOOKUP_REPEATED, message_id=message.message_id)
+        return None
+    return known_issue
 
 
 async def _first_delivery_status(message: StoredMessage, store: MessageStore) -> DeliveryStatus:

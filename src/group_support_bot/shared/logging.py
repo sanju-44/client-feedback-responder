@@ -16,7 +16,7 @@ from group_support_bot.shared.log_events import scrub_error, scrub_stack
 _UVICORN_LOGGERS = ("uvicorn", "uvicorn.access")
 # These write the full address of every call made or received, and an address may hold a customer's
 # value or a secret. Our own `api.request` line has the path without its query.
-_ADDRESS_LOGGERS = ("httpx", "uvicorn.access")
+_ADDRESS_LOGGERS = ("httpx", "httpx2", "uvicorn.access")
 
 _TIMESTAMPER = structlog.processors.TimeStamper(fmt="iso", utc=True)
 

@@ -49,7 +49,7 @@ def test_service_logs_start_request_and_stop_as_json(capsys: pytest.CaptureFixtu
     assert request_line["request_id"] == response.headers["X-Request-Id"]
 
 
-@pytest.mark.parametrize("logger_name", ["httpx", "uvicorn.access"])
+@pytest.mark.parametrize("logger_name", ["httpx", "httpx2", "uvicorn.access"])
 def test_full_addresses_are_not_logged(logger_name: str) -> None:
     """Meta sends the verify token in the address of its first call."""
     configure_logging("INFO")

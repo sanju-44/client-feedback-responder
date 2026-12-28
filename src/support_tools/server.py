@@ -1,6 +1,6 @@
-"""The MCP server: `uvicorn support_tools.server:app`. Tools are served at /mcp.
+"""The MCP server: `uvicorn --factory support_tools.server:create_app`. Tools are at /mcp.
 
-It has no tools yet. Each one is added with the `add-mcp-tool` skill.
+Each tool is added with the `add-mcp-tool` skill.
 """
 
 from mcp.server.mcpserver import MCPServer
@@ -9,7 +9,11 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from group_support_bot.shared.logging import configure_logging
+from group_support_bot.shared.settings import LogLevel
+from support_tools.clients.known_issue_reader import create_reader
 from support_tools.settings import get_tool_server_settings
+from support_tools.tools.known_issues import KnownIssueSearch, register_known_issues
 
 
 async def healthz(_: Request) -> Response:
@@ -17,16 +21,21 @@ async def healthz(_: Request) -> Response:
     return JSONResponse({"status": "ok"})
 
 
-def create_app() -> Starlette:
+def create_app(search: KnownIssueSearch | None = None) -> Starlette:
     """The MCP server as a web application. Stateless: any copy can answer any call."""
+    # Before MCPServer exists: it would set up a log of its own that quotes errors in full.
+    configure_logging(LogLevel.INFO)
+    settings = get_tool_server_settings()
     server = MCPServer(name="support-tools")
     server.custom_route("/healthz", methods=["GET"])(healthz)
-    return server.streamable_http_app(
-        stateless_http=True,
-        transport_security=TransportSecuritySettings(
-            allowed_hosts=get_tool_server_settings().allowed_hosts
+    register_known_issues(
+        server,
+        search
+        or create_reader(
+            settings.database_url, settings.known_issue_limit, settings.database_timeout_seconds
         ),
     )
-
-
-app = create_app()
+    return server.streamable_http_app(
+        stateless_http=True,
+        transport_security=TransportSecuritySettings(allowed_hosts=settings.allowed_hosts),
+    )

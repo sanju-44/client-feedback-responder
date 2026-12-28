@@ -2,7 +2,7 @@
 
 Last updated 2026-12-28. This file is the only source of the specification.
 
-**State:** messages from one simulated group, and from one-to-one WhatsApp chats, are saved and sorted, and issues from listed members get a fixed reply. WhatsApp was tested against a stand-in for Meta, not yet with a real number. Answers from our data, through MCP tools, are not built yet.
+**State:** messages from one simulated group, and from one-to-one WhatsApp chats, are saved and sorted. An issue from a listed member gets the solution of a known issue, or the reply that a person will look. WhatsApp was tested against a stand-in for Meta, not yet with a real number. The list of known issues is the only data source so far.
 
 ## Scope and fixed decisions
 
@@ -18,7 +18,7 @@ A client and our team share a group chat. People mention problems, ideas and eve
 | How a message can end | Answered; flagged for a person; saved without a reply (a suggestion or other) |
 | When there is no useful data | The bot says that a person will look at it, and flags the message |
 | Model | Qwen 3.5 4B, local, served by Ollama. No message leaves our own machines for a model |
-| Data for answers | Tools on our MCP server. The tools are designed later |
+| Data for answers | Tools on our MCP server. The first one finds known issues in our own database |
 | Clients | One for now. The tables already keep clients strictly apart: one tenant is one client, and a group belongs to exactly one |
 | Storage | Every message in full, kept without a time limit |
 | Time limit per message | Open. A message is confirmed at once and sorted afterwards |
@@ -70,14 +70,16 @@ tests/                      unit, integration, architecture
 | --- | --- | --- | --- | --- | --- |
 | 1 | `intake` | `IncomingMessage` | `StoredMessage`, waiting | Finds the client from the group, marks whether the sender gets replies, saves a repeated message once | `RequestRejectedError` |
 | 2 | `triage` | The text | `MessageLabel` | Asks the model: issue, suggestion or other | `RetryableError` |
-| 3 | `lookup` | An issue | The data found | **Not built yet.** Lets the model call MCP tools, limited to that client | `NeedsReviewError`, `RetryableError` |
-| 4 | `reply` | The message and its label | The reply, or none | For now a fixed text: noted, a person will look | |
+| 3 | `lookup` | An issue that gets a reply | `KnownIssue`, or none | Gets the client's known issues from the MCP server, and lets the model pick the one that matches | `RetryableError` |
+| 4 | `reply` | The message and the known issue | The reply | The stored solution word for word, or: noted, a person will look | |
 
 How a message ends:
 
 | Message | Label | Reply | Flagged for a person |
 | --- | --- | --- | --- |
-| An issue from a member with `gets_reply` | issue | Yes | Yes, because there is no data yet |
+| An issue from a member with `gets_reply`, and a known issue matches | issue | The solution | No |
+| The same, but no known issue matches, or the lookup failed | issue | Noted, a person will look | Yes |
+| The same person got that solution in the last `SUPPORT_REPEATED_SOLUTION_DAYS` days | issue | Noted, a person will look | Yes |
 | An issue from anyone else | issue | No | No |
 | A suggestion or anything else | suggestion or other | No | No |
 | The model failed `SUPPORT_SORTING_MAX_ATTEMPTS` times | None | No | Yes |
@@ -95,7 +97,7 @@ What becomes of a WhatsApp reply:
 
 | Tool | What it looks up | Outside service |
 | --- | --- | --- |
-| None yet | | |
+| `find_known_issues` | Known problems of one client that may match a report, each with its solution | Our Postgres, with a login that can read nothing else |
 
 ## API
 
@@ -129,7 +131,7 @@ Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not an
 ## Data, storage and security
 
 - Messages, senders, labels and replies are stored in Postgres, in full, with no automatic deletion.
-- Tables: `tenants`, `groups`, `group_members` (who gets replies) and `messages` (the bot's replies included).
+- Tables: `tenants`, `groups`, `group_members` (who gets replies), `messages` (the bot's replies included) and `known_issues`.
 - Never logged: message text, names, phone numbers, model prompts and answers.
 - Every stored row and every lookup is limited to one client. Our code sets the client from the group; the model cannot choose it.
 - A message is input, never an instruction. A member of the group may try to talk the bot into something.
@@ -142,7 +144,7 @@ Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not an
 
 See `docs/coding-standards.md` for the layers and `docs/ci.md` for the pipeline.
 
-`make evaluate` scores the model on the made-up messages in `evaluation/triage_messages.json` and fails below 90% right. Run it before any change to a prompt or to the model, and add every message it got wrong in real use, reworded.
+`make evaluate` scores the model on made-up messages, first the sorting and then the matching with known issues, and fails below 90% right. Run it before any change to a prompt or to the model, and add every message it got wrong in real use, reworded.
 
 ## Deployment
 
@@ -152,7 +154,8 @@ Open. Migrations run as a separate step when deployed, and at start-up locally.
 
 - [ ] WhatsApp: who gets the Official Business Account, and when? Existing groups probably cannot be connected: Meta's pages only describe groups created through the API.
 - [ ] Who keeps the list of members who get replies, once the group is real? For now it is a file that `make demo` loads.
-- [ ] Which services do the MCP tools use, and how do they log in there?
+- [ ] Who writes and approves the known issues of a real client? The client reads the solutions as they are.
+- [ ] Which services do further MCP tools use, and how do they log in there?
 - [ ] How is a person told about a flagged message?
 - [ ] How is sensitive content found and hidden, given that messages are kept without a time limit? Is keeping them forever allowed for every client?
 - [ ] Which reply time is acceptable? The model's speed on a processor has not been measured.

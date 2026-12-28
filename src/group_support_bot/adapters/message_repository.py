@@ -1,14 +1,10 @@
 """Groups, members and messages in Postgres."""
 
 import uuid
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import ColumnElement, delete, select, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import InterfaceError, OperationalError
-from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from group_support_bot.adapters.db.models import (
@@ -17,6 +13,7 @@ from group_support_bot.adapters.db.models import (
     MessageRow,
     TenantRow,
 )
+from group_support_bot.adapters.db.session import open_transaction
 from group_support_bot.shared.contracts import (
     ChannelName,
     DeliveryStatus,
@@ -30,7 +27,6 @@ from group_support_bot.shared.contracts import (
     OutgoingReply,
     StoredMessage,
 )
-from group_support_bot.shared.errors import ReasonCode, RetryableError
 
 _MESSAGE_ID_PREFIX = "msg_"
 _BOT_SENDER_ID = "bot"
@@ -47,7 +43,7 @@ class MessageRepository:
 
     async def save_group(self, group: Group, tenant_name: str) -> None:
         """Creates or updates a group. Its member list becomes exactly the one given."""
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             await session.merge(TenantRow(tenant_id=group.tenant_id, name=tenant_name))
             await session.flush()
             await session.merge(
@@ -82,7 +78,7 @@ class MessageRepository:
         )
 
     async def _find_group(self, *conditions: ColumnElement[bool]) -> Group | None:
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             group = await session.scalar(select(GroupRow).where(*conditions))
             if group is None:
                 return None
@@ -112,7 +108,7 @@ class MessageRepository:
         self, group: Group, message: IncomingMessage, gets_reply: bool
     ) -> StoredMessage:
         """Saves a message once. A repeat returns the message saved the first time."""
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             await session.execute(
                 insert(MessageRow)
                 .values(
@@ -136,7 +132,7 @@ class MessageRepository:
             return _to_contract(saved.one())
 
     async def list_messages(self, group: Group, limit: int) -> list[StoredMessage]:
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             newest_first = await session.scalars(
                 select(MessageRow)
                 .where(
@@ -148,7 +144,7 @@ class MessageRepository:
             return [_to_contract(row) for row in reversed(newest_first.all())]
 
     async def next_waiting_message(self) -> StoredMessage | None:
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             row = await session.scalar(
                 select(MessageRow)
                 .where(MessageRow.status == MessageStatus.WAITING)
@@ -158,7 +154,7 @@ class MessageRepository:
             return None if row is None else _to_contract(row)
 
     async def count_failed_attempt(self, message: StoredMessage) -> int:
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             attempts = await session.scalars(
                 update(MessageRow)
                 .where(
@@ -175,7 +171,7 @@ class MessageRepository:
 
         Only a waiting message is finished, so it can never get two replies.
         """
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             finished = await session.scalar(
                 update(MessageRow)
                 .where(
@@ -187,14 +183,32 @@ class MessageRepository:
                     status=MessageStatus.DONE,
                     label=outcome.label,
                     needs_person=outcome.needs_person,
+                    known_issue_id=outcome.known_issue_id,
                 )
                 .returning(MessageRow.message_id)
             )
             if finished is not None and outcome.reply_text is not None:
                 session.add(_reply_row(message, outcome.reply_text, outcome.reply_delivery))
 
+    async def has_answered_with(
+        self, message: StoredMessage, known_issue_id: str, within_days: int
+    ) -> bool:
+        async with open_transaction(self._engine) as session:
+            earlier = await session.scalar(
+                select(MessageRow.message_id)
+                .where(
+                    MessageRow.tenant_id == message.tenant_id,
+                    MessageRow.group_id == message.group_id,
+                    MessageRow.sender_id == message.sender_id,
+                    MessageRow.known_issue_id == known_issue_id,
+                    MessageRow.created_at > datetime.now(UTC) - timedelta(days=within_days),
+                )
+                .limit(1)
+            )
+            return earlier is not None
+
     async def claim_next_reply(self) -> OutgoingReply | None:
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             reply = await session.scalar(
                 select(MessageRow)
                 .where(MessageRow.delivery_status == DeliveryStatus.WAITING)
@@ -217,7 +231,7 @@ class MessageRepository:
             )
 
     async def return_reply(self, reply: OutgoingReply) -> int:
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             attempts = await session.scalars(
                 update(MessageRow)
                 .where(*_is_reply(reply))
@@ -230,7 +244,7 @@ class MessageRepository:
             return attempts.one()
 
     async def mark_reply_sent(self, reply: OutgoingReply, channel_message_id: str) -> None:
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             await session.execute(
                 update(MessageRow)
                 .where(*_is_reply(reply))
@@ -238,11 +252,11 @@ class MessageRepository:
             )
 
     async def mark_reply_failed(self, reply: OutgoingReply) -> None:
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             await _fail_replies(session, *_is_reply(reply))
 
     async def fail_interrupted_replies(self) -> int:
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             return await _fail_replies(
                 session, MessageRow.delivery_status == DeliveryStatus.SENDING
             )
@@ -251,7 +265,7 @@ class MessageRepository:
         group = await self.find_channel_group(channel, failure.channel_group_id)
         if group is None:
             return False
-        async with self._transaction() as session:
+        async with open_transaction(self._engine) as session:
             failed_count = await _fail_replies(
                 session,
                 MessageRow.tenant_id == group.tenant_id,
@@ -260,17 +274,6 @@ class MessageRepository:
                 MessageRow.is_from_bot.is_(True),
             )
         return failed_count > 0
-
-    @asynccontextmanager
-    async def _transaction(self) -> AsyncIterator[AsyncSession]:
-        try:
-            async with (
-                AsyncSession(self._engine, expire_on_commit=False) as session,
-                session.begin(),
-            ):
-                yield session
-        except (OperationalError, InterfaceError, PoolTimeoutError, OSError) as error:
-            raise RetryableError(ReasonCode.DEPENDENCY_UNAVAILABLE, type(error).__name__) from error
 
 
 def _is_reply(reply: OutgoingReply) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
