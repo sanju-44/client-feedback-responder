@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<!-- The whole flow as a diagram. Open it in a browser; it needs no server and no internet.
+     It has to match the code: tests/unit/test_flow_page.py fails when the logic changes without it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How the support bot works</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eceae5,#191816);--card:light-dark(#fff,#262421);--own:light-dark(#d9f2df,#1d4030);--ink:light-dark(#1c1a17,#f0ede7);--soft:light-dark(#5d5751,#b3aca2);--line:light-dark(#d6d1c8,#403c36);--wire:light-dark(#8b847a,#7d766c);--accent:light-dark(#1c6b45,#5fc192);--good:#1c6b45;--person:#b3361e;--idea:#1f5f99;--gap:46px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol,figure{margin:0}
+h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em}
+h3{font-size:17px;line-height:1.3}
+a{color:var(--accent)}
+code{font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.band{padding-block:clamp(32px,4.5vw,64px);padding-inline:max(16px,calc(50vw - 610px))}
+.band+.band{border-top:1px solid var(--line)}
+.lead{max-width:62ch;margin-top:14px;font-size:18px;color:var(--soft)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:28px 48px;align-items:start}
+.zoom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:28px 48px;align-items:start}
+.zoom>div>p{margin-top:12px;color:var(--soft)}
+.off{display:inline-block;margin-top:12px;padding:3px 12px;border:2px dashed var(--wire);border-radius:99px;font-size:14px}
+
+/* ---------- the flow: a node, the wire into it, and where a message can leave ---------- */
+.flow{container-type:inline-size}
+.flow ol{list-style:none;padding:0}
+.phase{position:relative;margin-top:var(--gap);padding:10px 16px;background:var(--ink);color:var(--bg);border-radius:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;align-items:baseline}
+.phase:first-child{margin-top:0}
+.phase[data-in]::before{content:attr(data-in);position:absolute;bottom:100%;left:calc((100% - 76px)*1.35/4.7 - 1px);box-sizing:border-box;height:var(--gap);padding:10px 0 0 15px;border-left:2px solid var(--wire);font-size:14px;font-weight:600;color:var(--soft)}
+.phase:has(+ol>.on)::before{border-left:4px solid var(--accent);margin-left:-1px}
+.phase h2{font-size:19px}
+.phase span{font-size:14px;opacity:.85}
+.step{position:relative;display:grid;grid-template-columns:minmax(0,1.35fr) 76px minmax(0,1fr)}
+.wire{grid-area:1/1;height:var(--gap);position:relative;padding:10px 0 0 calc(50% + 14px);font-size:14px;font-weight:600;color:var(--soft)}
+.wire::before{content:"";position:absolute;left:calc(50% - 1px);top:0;bottom:7px;border-left:2px solid var(--wire)}
+.wire::after{content:"";position:absolute;left:calc(50% - 6px);bottom:0;border:6px solid transparent;border-bottom:0;border-top:9px solid var(--wire)}
+.node{grid-area:2/1;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:14px 18px;background:var(--card);border:2px solid var(--line);border-radius:12px;font-size:15px}
+.node p,.node li{color:var(--soft)}
+.node ul{padding-left:18px;list-style:disc}
+.node b{white-space:nowrap}
+.node .src{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px}
+.start{border-radius:40px;padding-inline:30px}
+.ask{--cut:polygon(26px 0,calc(100% - 26px) 0,100% 50%,calc(100% - 26px) 100%,26px 100%,0 50%);position:relative;isolation:isolate;border:0;background:none;padding:18px 40px;--edge:var(--wire)}
+.ask::before,.ask::after{content:"";position:absolute;inset:0;z-index:-2;background:var(--edge);clip-path:var(--cut)}
+.ask::after{inset:2px;z-index:-1;background:var(--card)}
+.exit{grid-area:2/2/3/4;display:grid;grid-template-columns:76px minmax(0,1fr);row-gap:12px;align-content:center;align-items:center}
+.out{position:relative;align-self:stretch;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--soft);line-height:1.15;text-align:center}
+.out::before{content:"";position:absolute;left:0;right:7px;top:calc(50% - 1px);border-top:2px solid var(--wire)}
+.out::after{content:"";position:absolute;right:0;top:calc(50% - 6px);border:6px solid transparent;border-right:0;border-left:9px solid var(--wire)}
+.exit:has(.out~.out) .out::before{left:-14px}
+.out span{position:relative;background:var(--bg);padding:2px 5px;margin-right:8px}
+.end{padding:12px 16px;border-radius:16px;border:2px dashed var(--wire);font-size:15px;scroll-margin:40vh}
+.end b{display:block;line-height:1.3}
+.end.person{background:var(--person);border:2px solid var(--person);color:#fff}
+.end.good{background:var(--good);border:2px solid var(--good);color:#fff}
+.end.good p{color:#fff}
+.end.back{border-style:solid;border-color:var(--line);background:var(--card)}
+.node.end{border-radius:40px;padding:18px 30px}
+
+/* the way the chosen example takes */
+.on>.wire::before{border-left:4px solid var(--accent);left:calc(50% - 2px)}
+.on>.wire::after{border-top-color:var(--accent)}
+.on>.node:not(.ask,.end){border-color:var(--accent)}
+.on>.ask{--edge:var(--accent)}
+.left>.exit>.out::before{border-top:4px solid var(--accent);top:calc(50% - 2px)}
+.left>.exit>.out::after{border-left-color:var(--accent)}
+.here{box-shadow:0 0 0 3px var(--bg),0 0 0 7px var(--accent)}
+
+/* narrow: the wire moves to the left, and the ways out go below their question */
+@container (max-width:560px){
+.step{grid-template-columns:52px minmax(0,1fr)}
+.step::before{content:"";position:absolute;left:25px;top:0;bottom:0;border-left:2px solid var(--wire);z-index:-1}
+.step:has(>.node.end)::before,.step.last::before{bottom:auto;height:60px}
+.on:not(.left)::before{border-left:4px solid var(--accent);left:24px}
+.wire{grid-area:1/1/2/3;padding-left:44px}
+.phase[data-in]::before{left:25px;padding-left:17px}
+.wire::before,.on>.wire::before{left:25px}.on>.wire::before{left:24px}
+.wire::after{left:20px}
+.node{grid-area:2/1/3/3}
+.exit{grid-area:3/1/4/3;grid-template-columns:52px minmax(0,1fr);padding-top:14px}
+.exit .out{justify-content:flex-start}
+.out::before,.exit:has(.out~.out) .out::before{left:26px}
+.out span{margin:0;padding:2px;position:absolute;left:30px;bottom:calc(50% + 4px);background:none;white-space:nowrap;display:none}
+.end[data-if]::before{content:attr(data-if);display:block;font-size:14px;opacity:.85}
+}
+
+/* ---------- the example ---------- */
+.try{position:sticky;top:20px;grid-column:2;grid-row:1;background:var(--card);border-radius:16px;padding:20px;display:grid;gap:14px}
+.try h2{font-size:20px}
+#picks{display:flex;flex-wrap:wrap;gap:8px}
+#picks button{min-height:44px;padding:8px 14px;border:2px solid var(--line);border-radius:99px;background:none;font-size:15px}
+#picks button[aria-pressed=true]{background:var(--good);border-color:var(--good);color:#fff}
+#chat{background:var(--bg);border-radius:12px;padding:14px;display:grid;gap:10px;min-height:250px;align-content:start}
+.bubble{background:var(--card);border-radius:12px;padding:8px 12px;font-size:15px;white-space:pre-line;justify-self:start;max-width:92%}
+.bubble.bot{background:var(--own);justify-self:end}
+.bubble strong{display:block;font-size:14px;color:var(--accent)}
+.bubble .quote{display:block;margin:4px 0;padding:4px 8px;border-radius:6px;background:var(--bg);font-size:14px;color:var(--soft)}
+.bubble svg{display:block;width:180px;max-width:100%;border-radius:8px;margin:4px 0}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;font-size:13px}
+.tags span{border:1px solid var(--wire);border-radius:99px;padding:0 9px}
+.tags .issue,.tags .needs{background:var(--person);border-color:var(--person);color:#fff}
+.tags .suggestion{background:var(--idea);border-color:var(--idea);color:#fff}
+.none{font-size:14px;color:var(--soft);text-align:center}
+#flowColumn{grid-column:1;grid-row:1}
+
+/* ---------- where it runs ---------- */
+.scroll{overflow-x:auto;margin-top:22px}
+.map{display:block;width:100%;min-width:900px;height:auto}
+.map .box{fill:var(--card);stroke:var(--wire);stroke-width:2}
+.map .maybe{stroke-dasharray:7 5}
+.map .zone{fill:none;stroke:var(--line);stroke-width:2}
+.map path{fill:none;stroke:var(--wire);stroke-width:2}
+.map text{fill:var(--ink);font-size:15px;text-anchor:middle}
+.map .name{font-weight:650;font-size:17px}
+.map .small{fill:var(--soft);font-size:14px}
+.map .at-start{text-anchor:start}
+figcaption{margin-top:14px;color:var(--soft);max-width:80ch}
+footer p{max-width:80ch;color:var(--soft)}
+footer p+p{margin-top:10px}
+
+@media(max-width:1080px){
+.main{grid-template-columns:minmax(0,1fr)}
+.try,#flowColumn{grid-column:1;grid-row:auto;position:static}
+.zoom{grid-template-columns:minmax(0,1fr)}
+#chat{min-height:0}
+}
+</style>
+</head>
+<body>
+
+<header class="band" style="padding-bottom:0">
+<h1>How a message becomes a reply</h1>
+<p class="lead">The bot reads every message in the group, but it answers only problems, and only from the people on its list. When it has no solution, it says so and flags the message for a person.</p>
+</header>
+
+<main class="band main" style="border:0">
+
+<aside class="try" aria-labelledby="tryTitle">
+<h2 id="tryTitle">Follow an example</h2>
+<div id="picks" role="group" aria-labelledby="tryTitle"></div>
+<div id="chat" aria-live="polite"></div>
+<p><a id="jump" href="#answered">Show where it ends in the diagram</a></p>
+</aside>
+
+<div class="flow" id="flowColumn">
+
+<div class="phase"><h2>The message is saved</h2><span>service: <code>api</code></span></div>
+<ol>
+<li class="step">
+<div class="wire"></div>
+<div class="node start"><h3>Someone writes in the group</h3><p>Text, a photo with or without a caption, or a reply to an earlier message. For now this happens on the simulator page.</p></div>
+</li>
+<li class="step">
+<div class="wire"></div>
+<div class="node ask"><h3>Can it be accepted?</h3>
+<ul><li>The group exists</li><li>It has text or a photo</li><li>The text has at most <b data-setting="SUPPORT_MESSAGE_MAX_CHARACTERS">4,096</b> characters</li><li>The photo really is a JPEG or PNG, of at most <b data-setting="SUPPORT_IMAGE_MAX_BYTES">5 MB</b></li><li>The message it replies to is in the same group</li></ul>
+<p class="src"><code>modules/intake/api.py</code></p></div>
+<div class="exit"><div class="out"><span>no</span></div><div class="end" id="refused" data-if="no"><b>Refused</b>Nothing is saved, and the page tells the sender why.</div></div>
+</li>
+<li class="step">
+<div class="wire">yes</div>
+<div class="node"><h3>The sender is looked up in the member list</h3><p>The list says who gets replies. In the demo group, Asha and Daniel do. Meera, from our team, doesn’t, and neither does anyone who isn’t listed.</p><p class="src"><code>deploy/local/demo-group.json</code></p></div>
+</li>
+<li class="step">
+<div class="wire"></div>
+<div class="node"><h3>It is saved in the database as “waiting”</h3><p>If the same message arrives twice, it is saved once.</p><p class="src"><code>adapters/message_repository.py</code></p></div>
+<div class="exit"><div class="out"><span>at once</span></div><div class="end back" data-if="at once">The sender gets a confirmation and never waits for the AI model.</div></div>
+</li>
+</ol>
+
+<div class="phase" data-in=""><h2>The message is sorted</h2><span>service: <code>worker</code></span></div>
+<ol>
+<li class="step">
+<div class="wire"></div>
+<div class="node"><h3>The worker takes the oldest waiting message</h3><p>One at a time. When nothing is waiting, it looks again after <b data-setting="SUPPORT_WORKER_POLL_SECONDS">1</b> second. The messages wait in the database, so a restart loses nothing.</p><p class="src"><code>app/worker.py</code><code>pipeline/message_flow.py</code></p></div>
+</li>
+<li class="step">
+<div class="wire"></div>
+<div class="node ask"><h3>Does it have any text?</h3><p>The AI model reads text only. It doesn’t look at photos, it goes by the caption.</p></div>
+<div class="exit"><div class="out"><span>no</span></div><div class="end person" id="photo-only" data-if="no"><b>Flagged for a person</b>A photo without a caption gets no reply, whoever sent it.</div></div>
+</li>
+<li class="step">
+<div class="wire">yes</div>
+<div class="node"><h3>If it is a reply, the messages it answers are added</h3><p>Up to <b data-setting="SUPPORT_THREAD_MAX_MESSAGES">5</b> of them, with the first <b data-setting="SUPPORT_THREAD_MESSAGE_MAX_CHARACTERS">500</b> characters of each. “Still not working” says nothing without the message above it.</p><p class="src"><code>domain/thread_rules.py</code></p></div>
+</li>
+<li class="step">
+<div class="wire"></div>
+<div class="node"><h3>The AI model picks a label</h3><p>It has three to choose from: issue, suggestion or other. It can’t answer anything else, whatever the message says. The model is <code data-setting="SUPPORT_MODEL_NAME">qwen3.5:4b</code> and runs on this computer.</p><p class="src"><code>modules/triage/api.py</code><code>domain/triage_rules.py</code></p></div>
+<div class="exit"><div class="out"><span>fails</span></div><div class="end person" id="unsorted" data-if="if the model fails"><b>Tried again, then flagged</b>The worker waits <span data-setting="SUPPORT_SORTING_RETRY_SECONDS">10</span> seconds and tries again. After <span data-setting="SUPPORT_SORTING_MAX_ATTEMPTS">3</span> failed tries, a person has to look. No reply.</div></div>
+</li>
+<li class="step">
+<div class="wire"></div>
+<div class="node ask"><h3>Is it an issue?</h3><p>Something is broken, wrong, missing, slow or late.</p></div>
+<div class="exit"><div class="out"><span>no</span></div><div class="end" id="not-an-issue" data-if="no"><b>Saved with its label</b>Suggestions and everything else get no reply and no flag.</div></div>
+</li>
+<li class="step">
+<div class="wire">yes</div>
+<div class="node ask"><h3>Does the sender get replies?</h3><p>As the member list said when the message was saved.</p><p class="src"><code>modules/reply/api.py</code></p></div>
+<div class="exit"><div class="out"><span>no</span></div><div class="end" id="not-listed" data-if="no"><b>Saved as an issue</b>Our own team and people who aren’t listed are never answered. No flag either.</div></div>
+</li>
+</ol>
+
+<div class="phase" data-in="yes"><h2>A known solution is looked for</h2><span>services: <code>worker</code> and <code>mcp</code></span></div>
+<ol>
+<li class="step">
+<div class="wire"></div>
+<div class="node"><h3>The MCP server fetches the known issues</h3><p>Only those of this client, and at most <b data-setting="TOOLS_KNOWN_ISSUE_LIMIT">10</b>. The ones that share the most words with the message come first. The server’s own database login can read known issues and nothing else.</p><p class="src"><code>support_tools/tools/known_issues.py</code></p></div>
+</li>
+<li class="step">
+<div class="wire"></div>
+<div class="node"><h3>The AI model picks the one that matches</h3><p>It sees the message and a numbered list of problems, and answers with one number or “none”. It is told to say “none” when it isn’t sure, because a wrong solution is worse than no solution.</p><p class="src"><code>modules/lookup/api.py</code><code>domain/lookup_rules.py</code></p></div>
+</li>
+<li class="step">
+<div class="wire"></div>
+<div class="node ask"><h3>Is there a match?</h3><p>A lookup that fails counts as no match, so the sender doesn’t have to wait.</p></div>
+<div class="exit"><div class="out"><span>no</span></div><div class="end person" id="no-match" data-if="no"><b>“I have noted it” and flagged for a person</b>The reply says that a person from our team will look at it.</div></div>
+</li>
+<li class="step">
+<div class="wire">yes</div>
+<div class="node ask"><h3>Did this person already get this solution?</h3><p>In this group, in the last <b data-setting="SUPPORT_REPEATED_SOLUTION_DAYS">7</b> days.</p></div>
+<div class="exit"><div class="out"><span>yes</span></div><div class="end person" id="repeated" data-if="yes"><b>“I have noted it” and flagged for a person</b>The solution didn’t help the first time, so it isn’t sent again.</div></div>
+</li>
+</ol>
+
+<div class="phase" data-in="no"><h2>The reply goes out</h2><span>service: <code>worker</code></span></div>
+<ol>
+<li class="step">
+<div class="wire"></div>
+<div class="node"><h3>The stored solution is put into the reply</h3><p>Word for word, between two fixed sentences. The AI model never writes a reply, so it can’t make up a solution.</p><p class="src"><code>domain/reply_texts.py</code></p></div>
+</li>
+<li class="step">
+<div class="wire"></div>
+<div class="node"><h3>Reply and result are saved together</h3><p>Neither can exist without the other, and a message never gets two replies. “I have noted it” is saved in the same way.</p><p class="src"><code>adapters/message_repository.py</code></p></div>
+</li>
+<li class="step last">
+<div class="wire"></div>
+<div class="node end good" id="answered"><h3>The reply appears in the group</h3><p>It quotes the message it answers. In the simulator, a saved reply is visible right away. Real WhatsApp has one more stretch, further down.</p></div>
+</li>
+</ol>
+</div>
+</main>
+
+<section class="band zoom">
+<div>
+<h2>When the message is a reply, the AI looks twice</h2>
+<p>The messages above a reply explain it, but they can also mislead. With “that works now, but the export is empty”, the problem is the export, not what was solved above it.</p>
+<p>So the two steps “fetch the known issues” and “pick the one that matches” run once with the messages above, and once more without them.</p>
+<p><code>modules/lookup/api.py</code></p>
+</div>
+<div class="flow"><ol>
+<li class="step">
+<div class="node ask"><h3>Is there a match, together with the messages above?</h3><p>“It stays blank” only makes sense there.</p></div>
+<div class="exit"><div class="out"><span>no</span></div><div class="end" data-if="no"><b>No match</b>It doesn’t look a second time.</div></div>
+</li>
+<li class="step">
+<div class="wire">yes</div>
+<div class="node ask"><h3>Is there also a match for the reply on its own?</h3><p>“That works now, but the export is empty” has one.</p></div>
+<div class="exit"><div class="out"><span>yes</span></div><div class="end good" data-if="yes"><b>Its own match wins</b>The reply names its problem itself.</div></div>
+</li>
+<li class="step last">
+<div class="wire">no</div>
+<div class="node end good"><h3>The first match counts</h3><p>The messages above say what it is about.</p></div>
+</li>
+</ol></div>
+</section>
+
+<section class="band zoom">
+<div>
+<h2>What changes with real WhatsApp</h2>
+<p class="off">Switched off today</p>
+<p>Only the way in and the way out are different. Everything in between is the flow above. It works for one-to-one chats; groups, photos and replies to a message aren’t supported there yet.</p>
+<p>A reply is tried again only when it was certainly not sent. A missing reply can be fixed by a person, but a repeated one can’t be taken back.</p>
+<p><code>adapters/whatsapp_channel.py</code> <code>pipeline/reply_delivery.py</code></p>
+</div>
+<div class="flow"><ol>
+<li class="step">
+<div class="node start"><h3>Meta reports a message to our webhook</h3><p>The <code>whatsapp</code> service is the only part that can be reached from the internet.</p></div>
+</li>
+<li class="step">
+<div class="wire"></div>
+<div class="node ask"><h3>Did Meta sign it?</h3></div>
+<div class="exit"><div class="out"><span>no</span></div><div class="end" data-if="no"><b>Refused, unread</b></div></div>
+</li>
+<li class="step">
+<div class="wire">yes</div>
+<div class="node"><h3>It is saved, sorted and answered as above</h3><p>Text messages only. Photos, voice notes and everything else are ignored for now. A finished reply waits in the database.</p></div>
+</li>
+<li class="step">
+<div class="wire"></div>
+<div class="node ask"><h3>The worker sends the reply. Does Meta accept it?</h3></div>
+<div class="exit">
+<div class="out"><span>busy</span></div><div class="end person" data-if="busy"><b>Tried again, then flagged</b>Meta is busy or can’t be reached, so nothing was sent. It gets <span data-setting="SUPPORT_SORTING_MAX_ATTEMPTS">3</span> tries in all.</div>
+<div class="out"><span>no</span></div><div class="end person" data-if="no"><b>Flagged at once</b>Meta refused it, or it isn’t clear whether it arrived.</div>
+</div>
+</li>
+<li class="step last">
+<div class="wire">yes</div>
+<div class="node end good"><h3>Sent</h3><p>If Meta reports later that it didn’t arrive, the message is flagged for a person after all.</p></div>
+</li>
+</ol></div>
+</section>
+
+<section class="band">
+<h2>Where each part runs</h2>
+<figure>
+<div class="scroll">
+<svg class="map" viewBox="0 0 1240 420" role="img" aria-label="The chat page sends messages to the api service, which saves them in Postgres. The worker takes them from there, asks the AI model in Ollama and the MCP server, and saves the result. The MCP server only reads the known issues. For real WhatsApp, Meta calls the whatsapp service, and the worker sends replies to Meta.">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--wire);stroke:none"/></marker></defs>
+<rect class="zone" x="270" y="62" width="764" height="340" rx="18"/><text class="small at-start" x="290" y="388">Docker on this computer</text>
+
+<rect class="box maybe" x="10" y="90" width="170" height="84" rx="12"/><text class="name" x="95" y="127">WhatsApp</text><text class="small" x="95" y="150">Meta’s servers</text>
+<rect class="box" x="10" y="270" width="170" height="84" rx="12"/><text class="name" x="95" y="307">Chat page</text><text class="small" x="95" y="330">your browser</text>
+<rect class="box maybe" x="296" y="90" width="160" height="84" rx="12"/><text class="name" x="376" y="127">whatsapp</text><text class="small" x="376" y="150">port 8200</text>
+<rect class="box" x="296" y="270" width="160" height="84" rx="12"/><text class="name" x="376" y="307">api</text><text class="small" x="376" y="330">port 8000</text>
+<rect class="box" x="570" y="90" width="160" height="264" rx="12"/><text class="name" x="650" y="190">postgres</text><text class="small" x="650" y="213">port 5432</text><text class="small" x="650" y="242">messages, photos,</text><text class="small" x="650" y="261">members, replies,</text><text class="small" x="650" y="280">known issues</text>
+<rect class="box" x="848" y="90" width="160" height="84" rx="12"/><text class="name" x="928" y="127">worker</text><text class="small" x="928" y="150">exactly one</text>
+<rect class="box" x="848" y="270" width="160" height="84" rx="12"/><text class="name" x="928" y="307">mcp</text><text class="small" x="928" y="330">port 8100</text>
+<rect class="box" x="1090" y="90" width="142" height="84" rx="12"/><text class="name" x="1161" y="127">Ollama</text><text class="small" x="1161" y="150">port 11434</text>
+
+<path class="maybe" d="M180 132H294" marker-end="url(#tip)"/><text class="small" x="225" y="122">reports</text>
+<path d="M180 312H294" marker-end="url(#tip)"/><text class="small" x="225" y="302">sends</text>
+<path class="maybe" d="M456 132H568" marker-end="url(#tip)"/><text class="small" x="512" y="122">saves</text>
+<path d="M456 312H568" marker-end="url(#tip)" marker-start="url(#tip)"/><text class="small" x="512" y="302">saves, reads</text>
+<path d="M732 132H846" marker-end="url(#tip)" marker-start="url(#tip)"/><text class="small" x="789" y="122">takes, saves</text>
+<path d="M848 312H732" marker-end="url(#tip)"/><text class="small" x="789" y="302">only reads</text>
+<path d="M928 174V268" marker-end="url(#tip)"/><text class="small at-start" x="938" y="226">asks</text>
+<path d="M1008 132H1088" marker-end="url(#tip)"/><text class="small" x="1060" y="122">asks</text>
+<path class="maybe" d="M928 90V34H95V88" marker-end="url(#tip)"/><text class="small" x="512" y="26">sends replies</text>
+</svg>
+</div>
+<figcaption>Dashed parts are only for real WhatsApp. Ollama runs the AI model: with <code>make up GPU=windows</code> it is the Ollama on Windows, which can use the graphics chip, and otherwise a container in Docker. No message leaves this computer for the AI model.</figcaption>
+</figure>
+</section>
+
+<footer class="band">
+<p>To try it yourself, start the bot and open <a href="http://localhost:8000/simulator">localhost:8000/simulator</a>. The names, messages and known issues here are made up. File names are below <code>src/group_support_bot/</code> or <code>src/</code>. The numbers are defaults, and <code>docs/settings.md</code> lists the setting behind each one.</p>
+<p>This page has to match the code. <code>make check</code> fails when the logic changes and this page doesn’t.</p>
+</footer>
+
+<!-- The examples. The test runs each one through the real flow, in this order, with the model's
+     choices given: `label` is what it sorts the message as, `match` the known issue it picks. -->
+<script type="application/json" id="examples">
+[
+  {
+    "id": "otp", "name": "A known problem", "end": "answered",
+    "sender_id": "demo-daniel", "sender_name": "Daniel (client)", "answers": null, "has_photo": false,
+    "text": "The OTP does not come to my phone",
+    "label": "issue", "match": "otp-missing", "needs_person": false,
+    "reply": "Thanks for reporting this, Daniel (client). This looks like a known issue.\n\nPlease wait two minutes and choose \"Resend code\". If your number changed, update it under Profile, Phone number first.\n\nIf this does not help, please tell us, and a person from our team will look at it."
+  },
+  {
+    "id": "still", "name": "Still not solved", "end": "repeated",
+    "sender_id": "demo-daniel", "sender_name": "Daniel (client)", "answers": "otp", "has_photo": false,
+    "text": "Still nothing, I waited ten minutes",
+    "label": "issue", "match": "otp-missing", "needs_person": true,
+    "reply": "Thanks for reporting this, Daniel (client). I have noted it, and a person from our team will look at it."
+  },
+  {
+    "id": "slow", "name": "A new problem", "end": "no-match",
+    "sender_id": "demo-asha", "sender_name": "Asha (client)", "answers": null, "has_photo": false,
+    "text": "The dashboard takes a minute to open since this morning",
+    "label": "issue", "match": null, "needs_person": true,
+    "reply": "Thanks for reporting this, Asha (client). I have noted it, and a person from our team will look at it."
+  },
+  {
+    "id": "dark", "name": "An idea", "end": "not-an-issue",
+    "sender_id": "demo-asha", "sender_name": "Asha (client)", "answers": null, "has_photo": false,
+    "text": "It would be nice to have a dark mode",
+    "label": "suggestion", "match": null, "needs_person": false,
+    "reply": null
+  },
+  {
+    "id": "team", "name": "From our own team", "end": "not-listed",
+    "sender_id": "demo-meera", "sender_name": "Meera (our team)", "answers": null, "has_photo": false,
+    "text": "The Excel export is empty for me too",
+    "label": "issue", "match": null, "needs_person": false,
+    "reply": null
+  },
+  {
+    "id": "photo", "name": "Only a photo", "end": "photo-only",
+    "sender_id": "demo-daniel", "sender_name": "Daniel (client)", "answers": null, "has_photo": true,
+    "text": "",
+    "label": null, "match": null, "needs_person": true,
+    "reply": null
+  }
+]
+</script>
+
+<!-- The code this page was last compared with. When the test says that a file has changed: read the
+     change, update the page, and only then put the new fingerprint here. -->
+<script type="application/json" id="compared">
+{
+  "deploy/local/demo-group.json": "d4f8821e6850",
+  "deploy/local/demo-known-issues.json": "a56234c89401",
+  "deploy/local/docker-compose.gpu-windows.yml": "fdee79a4b986",
+  "deploy/local/docker-compose.gpu.yml": "9261d6265865",
+  "deploy/local/docker-compose.yml": "a39dfee089a9",
+  "deploy/local/tools-role.sql": "b26e6eb03cc6",
+  "src/group_support_bot/adapters/db/models.py": "08a08d97ab92",
+  "src/group_support_bot/adapters/db/session.py": "8d3d52b192d8",
+  "src/group_support_bot/adapters/known_issue_repository.py": "6a91743e204c",
+  "src/group_support_bot/adapters/mcp_tool_server.py": "302d3a29eafa",
+  "src/group_support_bot/adapters/message_repository.py": "451ad5ae86dd",
+  "src/group_support_bot/adapters/ollama_model.py": "01a1df96452c",
+  "src/group_support_bot/adapters/whatsapp_channel.py": "cde06335f906",
+  "src/group_support_bot/app/routes/groups.py": "3601d10b4c82",
+  "src/group_support_bot/app/routes/health.py": "d8ef3169dccb",
+  "src/group_support_bot/app/routes/simulator.py": "cd4741a1ebd8",
+  "src/group_support_bot/app/routes/whatsapp.py": "82668a159694",
+  "src/group_support_bot/app/worker.py": "99db15e6d6b4",
+  "src/group_support_bot/domain/image_rules.py": "b0ea95ba2df2",
+  "src/group_support_bot/domain/lookup_rules.py": "97c0bace9179",
+  "src/group_support_bot/domain/reply_texts.py": "4db85835635e",
+  "src/group_support_bot/domain/thread_rules.py": "fe746310882a",
+  "src/group_support_bot/domain/triage_rules.py": "ead330834d8a",
+  "src/group_support_bot/modules/intake/api.py": "c375f6f20408",
+  "src/group_support_bot/modules/lookup/api.py": "a664b29e87e1",
+  "src/group_support_bot/modules/reply/api.py": "6eb566496ac7",
+  "src/group_support_bot/modules/triage/api.py": "660994eb1ed1",
+  "src/group_support_bot/pipeline/channel_updates.py": "a256fe78931b",
+  "src/group_support_bot/pipeline/message_flow.py": "f98335caac7d",
+  "src/group_support_bot/pipeline/reply_delivery.py": "6ef97ee7643b",
+  "src/group_support_bot/shared/contracts.py": "e0550cba2fb7",
+  "src/group_support_bot/shared/settings.py": "2bb4b64c50aa",
+  "src/support_tools/clients/known_issue_reader.py": "197b8b578128",
+  "src/support_tools/server.py": "da13098a0e78",
+  "src/support_tools/settings.py": "1496ffc0249b",
+  "src/support_tools/tools/known_issues.py": "99edf411c441"
+}
+</script>
+
+<script>
+{
+const examples = JSON.parse(document.getElementById('examples').textContent);
+const steps = [...document.querySelectorAll('#flowColumn .step')];
+const picks = document.getElementById('picks');
+const chat = document.getElementById('chat');
+const jump = document.getElementById('jump');
+const PHOTO = '<svg viewBox="0 0 180 110" role="img" aria-label="A photo"><rect width="180" height="110" fill="#9cc3d5"/><circle cx="138" cy="30" r="13" fill="#fbe9b0"/><path d="M0 110V78L48 38l40 40 26-22 66 54z" fill="#4e7d68"/><path d="M0 110V92l62-22 118 40z" fill="#35604f"/></svg>';
+
+const add = (parent, tag, className, text) => {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text ?? '';
+  parent.append(element);
+  return element;
+};
+function bubble(name, text, {isBot, quoted, hasPhoto} = {}) {
+  const card = add(chat, 'div', isBot ? 'bubble bot' : 'bubble');
+  add(card, 'strong', '', name);
+  if (quoted) add(card, 'span', 'quote', quoted);
+  if (hasPhoto) card.insertAdjacentHTML('beforeend', PHOTO);
+  card.append(text);
+  return card;
+}
+function show(example) {
+  chat.replaceChildren();
+  const answered = examples.find(other => other.id === example.answers);
+  if (answered) {
+    bubble(answered.sender_name, answered.text);
+    bubble('Support bot', 'The solution for the missing code', {isBot: true, quoted: answered.text});
+  }
+  const card = bubble(example.sender_name, example.text, {quoted: answered?.text, hasPhoto: example.has_photo});
+  const tags = add(card, 'div', 'tags');
+  add(tags, 'span', example.label ?? '', example.label ?? 'not sorted');
+  if (example.needs_person) add(tags, 'span', 'needs', 'needs a person');
+  if (example.reply) bubble('Support bot', example.reply, {isBot: true, quoted: example.text});
+  else add(chat, 'p', 'none', 'The bot doesn’t reply.');
+
+  for (const button of picks.children) button.setAttribute('aria-pressed', button.dataset.id === example.id);
+  document.querySelector('.here')?.classList.remove('here');
+  const end = document.getElementById(example.end);
+  end.classList.add('here');
+  jump.href = `#${example.end}`;
+  const last = steps.indexOf(end.closest('.step'));
+  steps.forEach((step, index) => {
+    step.classList.toggle('on', index <= last);
+    step.classList.toggle('left', index === last && end.parentElement.classList.contains('exit'));
+  });
+}
+for (const example of examples) {
+  const button = add(picks, 'button', '', example.name);
+  button.type = 'button';
+  button.dataset.id = example.id;
+  button.addEventListener('click', () => show(example));
+}
+show(examples[0]);
+}
+</script>
+</body>
+</html>

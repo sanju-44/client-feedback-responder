@@ -47,7 +47,7 @@ Everything about one chat channel stays in its adapter, so a new channel changes
 ```
 .claude/                    What Claude may do, hooks, skills
 deploy/local/               Docker stack, GPU additions, SonarQube preparation
-docs/                       This file, standards, settings, CI, decisions
+docs/                       This file, the flow as a diagram, standards, settings, CI, decisions
   api/                      Postman collection and local environment
 evaluation/                 Made-up messages that score the model
 migrations/                 Database changes, one file each
@@ -148,6 +148,8 @@ Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not an
 ## Testing and CI
 
 See `docs/coding-standards.md` for the layers and `docs/ci.md` for the pipeline.
+
+`docs/how-it-works.html` shows the flow as a diagram. `tests/unit/test_flow_page.py` keeps it true: it runs the page's examples through the flow, compares its numbers with the settings, and fails when the code that the page shows has changed since the two were last compared.
 
 `make evaluate` scores the model on made-up messages, first the sorting and then the matching with known issues, and fails below 90% right. Run it before any change to a prompt or to the model, and add every message it got wrong in real use, reworded.
 

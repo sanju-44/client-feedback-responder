@@ -41,3 +41,9 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      - id: flow-page
+        name: docs/how-it-works.html matches the code
+        entry: uv run pytest tests/unit/test_flow_page.py
+        language: system
+        files: ^(src/|deploy/local/|docs/how-it-works\.html$|tests/unit/)
+        pass_filenames: false

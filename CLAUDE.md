@@ -109,5 +109,6 @@ Every change follows these steps in order. Do not skip or merge steps.
 - The tests cover every acceptance criterion.
 - Nothing in "Do not" is broken.
 - `docs/spec.md` still matches the code. If it does not, say which section needs updating.
+- `docs/how-it-works.html`, the flow as a diagram, matches the code. Update it in the same commit as the logic. `make check` and the commit fail when the code it shows has changed: compare the change with the page's steps, texts and examples first, and only then record the new fingerprints in it.
 
 @docs/coding-standards.md

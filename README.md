@@ -8,6 +8,7 @@ Reads a group chat shared by a client and our team, and replies to issues from t
 
 | Read | For |
 | --- | --- |
+| `docs/how-it-works.html` | The whole flow as a diagram, with examples to follow. Open it in a browser |
 | `docs/spec.md` | What the service does, every design decision, and what is still open |
 | `CLAUDE.md` | The workflow and rules for every change (for people and for Claude) |
 | `docs/coding-standards.md` | How code is written and named |
