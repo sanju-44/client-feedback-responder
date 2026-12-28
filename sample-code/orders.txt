@@ -1,0 +1,27 @@
+# Orders that all three programs price. Every line: id | date | country | level | coupon | items | expected
+# An item is a product and its quantity. Money is in euros. "expected" is the total, or the reason
+# why the order is refused.
+plain            | 2027-04-10 | DE | STANDARD | -         | LAMP x1                     | 51.05
+two-tax-rates    | 2027-04-10 | DE | STANDARD | -         | LAMP x1, TEA x2             | 58.34
+ten-pens         | 2027-04-10 | DE | STANDARD | -         | PEN x10                     | 19.40
+fifty-pens       | 2027-04-10 | DE | GOLD     | -         | PEN x50                     | 64.26
+gold             | 2027-04-10 | FR | GOLD     | -         | LAMP x1, BOOK x3            | 71.31
+silver-nine      | 2027-04-10 | AT | SILVER   | -         | BOOK x9                     | 61.54
+free-delivery    | 2027-04-10 | DE | STANDARD | -         | LAMP x2                     | 83.30
+just-below-free  | 2027-04-10 | DE | GOLD     | -         | LAMP x1, TEA x2             | 64.83
+abroad           | 2027-04-10 | IN | STANDARD | -         | LAMP x2                     | 109.90
+percent-coupon   | 2027-04-10 | NL | STANDARD | WELCOME10 | LAMP x1, TEA x3             | 79.10
+amount-coupon    | 2027-04-10 | DE | STANDARD | SPRING5   | LAMP x1, TEA x1             | 53.55
+coupon-too-small | 2027-04-10 | DE | STANDARD | SPRING5   | LAMP x1                     | 51.05
+coupon-expired   | 2027-06-01 | DE | STANDARD | SPRING5   | LAMP x1, TEA x1             | 59.40
+coupon-last-day  | 2027-05-31 | DE | STANDARD | SPRING5   | LAMP x1, TEA x1             | 53.55
+coupon-delivery  | 2027-04-10 | FR | STANDARD | FREESHIP  | TEA x4                      | 32.92
+coupon-unknown   | 2027-04-10 | DE | STANDARD | NOPE      | TEA x1                      | 14.18
+heavy            | 2027-04-10 | DE | STANDARD | -         | CHAIR x1                    | 177.31
+too-heavy        | 2027-04-10 | DE | STANDARD | -         | CHAIR x2                    | TOO_HEAVY
+no-items         | 2027-04-10 | DE | STANDARD | -         |                             | EMPTY_ORDER
+no-product       | 2027-04-10 | DE | STANDARD | -         | SOFA x1                     | UNKNOWN_PRODUCT
+none-ordered     | 2027-04-10 | DE | STANDARD | -         | PEN x0                      | INVALID_QUANTITY
+most-ordered     | 2027-04-10 | DE | STANDARD | -         | PEN x999                    | 1283.91
+too-many         | 2027-04-10 | DE | STANDARD | -         | PEN x1000                   | INVALID_QUANTITY
+no-country       | 2027-04-10 | XX | STANDARD | -         | PEN x1                      | UNKNOWN_COUNTRY

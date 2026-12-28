@@ -1,0 +1,9 @@
+{
+  "name": "order-pricing",
+  "version": "1.0.0",
+  "description": "Works out what a customer pays for an order.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node main.js ../orders.txt" }
+}

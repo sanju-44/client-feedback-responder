@@ -52,6 +52,7 @@ docs/                       This file, the flow as a diagram, standards, setting
   api/                      Postman collection and local environment
 evaluation/                 Made-up messages that score the model
 migrations/                 Database changes, one file each
+sample-code/                One made-up pricing service, the same in Java, Node.js and Python
 src/group_support_bot/      The bot
   app/                      Entry points (API, worker, group loader), routes, chat page, wiring
   pipeline/                 Runs the modules in order
