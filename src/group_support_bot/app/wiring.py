@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from group_support_bot.adapters.db.session import create_engine, is_database_reachable
 from group_support_bot.adapters.mcp_tool_server import is_tool_server_reachable
-from group_support_bot.adapters.ollama_model import is_model_ready
+from group_support_bot.adapters.message_repository import MessageRepository
+from group_support_bot.adapters.ollama_model import OllamaModel, is_model_ready
 from group_support_bot.shared.settings import get_settings
 
 
@@ -27,8 +28,28 @@ def get_health_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=get_settings().readiness_timeout_seconds)
 
 
+@lru_cache
+def get_model_client() -> httpx.AsyncClient:
+    """The HTTP client for the model, one per process."""
+    return httpx.AsyncClient(timeout=get_settings().model_timeout_seconds)
+
+
+@lru_cache
+def get_language_model() -> OllamaModel:
+    settings = get_settings()
+    return OllamaModel(
+        get_model_client(), settings.model_url, settings.model_name, settings.model_context_tokens
+    )
+
+
+@lru_cache
+def get_message_store() -> MessageRepository:
+    return MessageRepository(get_engine())
+
+
 async def close_connections() -> None:
     """Closes everything built above, at shutdown."""
+    await get_model_client().aclose()
     await get_health_client().aclose()
     await get_engine().dispose()
 

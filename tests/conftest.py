@@ -17,7 +17,14 @@ LOCAL_SETTINGS = {
     "SUPPORT_TOOL_SERVER_URL": "http://localhost:8100",
 }
 # Everything app/wiring.py builds once. Add each new factory here, or tests share its object.
-CACHED_FACTORIES = (get_settings, wiring.get_engine, wiring.get_health_client)
+CACHED_FACTORIES = (
+    get_settings,
+    wiring.get_engine,
+    wiring.get_health_client,
+    wiring.get_model_client,
+    wiring.get_language_model,
+    wiring.get_message_store,
+)
 
 
 @pytest.fixture(autouse=True)

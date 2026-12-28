@@ -4,8 +4,10 @@ COMPOSE := docker compose -f deploy/local/docker-compose.yml $(if $(GPU),-f depl
 MODELS_VOLUME := group-support-bot-models
 NETWORK := group-support-bot_default
 
+CODE := src tests migrations evaluation
+
 .DEFAULT_GOAL := help
-.PHONY: help setup up model down reset logs fmt lint types imports test check it migrate migration db-check smoke sonar-up sonar ci
+.PHONY: help setup up model demo evaluate down reset logs fmt lint types imports test check it migrate migration db-check smoke sonar-up sonar ci
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -25,23 +27,27 @@ up: ## Start the local stack (bot, MCP server, model server, Postgres)
 model: ## Download the model, once (needs `make up`)
 	@. ./.env && $(COMPOSE) exec ollama ollama pull "$$SUPPORT_MODEL_NAME"
 
+demo: ## Create or update the simulated group (needs `make up`)
+	uv run python -m group_support_bot.app.load_group deploy/local/demo-group.json
+	@echo "Open http://localhost:8000/simulator"
+
 down: ## Stop the local stack, keep data
 	$(COMPOSE) --profile quality down
 
 reset: ## Stop the local stack and delete all local data, except the model
 	$(COMPOSE) --profile quality down -v
 
-logs: ## Follow the API logs
-	$(COMPOSE) logs -f api
+logs: ## Follow the logs of the API and the worker
+	$(COMPOSE) logs -f api worker
 
 # ---------- code checks (no Docker needed) ----------
 fmt: ## Format and auto-fix
-	uv run ruff format src tests migrations
-	uv run ruff check --fix src tests migrations
+	uv run ruff format $(CODE)
+	uv run ruff check --fix $(CODE)
 
 lint: ## Lint and format check
-	uv run ruff check src tests migrations
-	uv run ruff format --check src tests migrations
+	uv run ruff check $(CODE)
+	uv run ruff format --check $(CODE)
 
 types: ## Type check
 	uv run mypy
@@ -69,9 +75,13 @@ db-check: ## Fail if models and migrations disagree (needs `make up`)
 	uv run alembic check
 
 smoke: ## Run the Postman collection against the local API (needs `make up`)
+	uv run python -m group_support_bot.app.load_group docs/api/smoke-group.json
 	docker run --rm --network $(NETWORK) -v "$(CURDIR)/docs/api:/etc/newman" postman/newman:alpine \
 		run group-support-bot.postman_collection.json -e local.postman_environment.json \
 		--env-var baseUrl=http://api:8000
+
+evaluate: ## Score the model on made-up messages, about 4 minutes on a processor (needs `make up` and `make model`)
+	uv run python evaluation/score_triage.py
 
 # ---------- code quality ----------
 sonar-up: ## Start SonarQube and create the project, gate and token

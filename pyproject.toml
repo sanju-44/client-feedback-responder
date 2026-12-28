@@ -59,12 +59,13 @@ max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert is how pytest works
+"evaluation/**" = ["T20"]  # a report for a person, printed on purpose
 
 # ---------- mypy ----------
 [tool.mypy]
 python_version = "3.15"
 strict = true
-files = ["src"]
+files = ["src", "evaluation"]
 plugins = ["pydantic.mypy"]
 
 # ---------- pytest ----------

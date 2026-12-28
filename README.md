@@ -1,8 +1,8 @@
 # group-support-bot
 
-Reads a group chat shared by a client and our team, and replies to the issues in it. A local AI model sorts and answers the messages, and an MCP server gives it our data. WhatsApp is the first planned chat source.
+Reads a group chat shared by a client and our team, and replies to issues from the people it is told to serve. A local AI model sorts and answers the messages, and an MCP server gives it our data. WhatsApp is the first planned chat source.
 
-**State:** the structure and the local stack are ready. Reading, sorting and answering messages come next.
+**State:** a simulated group works: messages are saved, sorted into issue, suggestion or other, and issues from listed people get a “noted, a person will look” reply. Answers from our own data come next.
 
 ## Start here
 
@@ -22,13 +22,21 @@ Needs Docker Desktop, [uv](https://docs.astral.sh/uv/) and `make`. On Windows, u
 make setup     # once: .env, virtual environment and dependencies, git hooks
 make up        # bot, MCP server, model server, Postgres
 make model     # once: downloads the model (3.3 GB)
+make demo      # once: creates the simulated group
 make check     # lint, types, import rules, unit tests
 make it        # integration tests against the stack
 make smoke     # Postman collection against the API
+make evaluate  # scores the model on made-up messages
 make down      # stop everything, keep the data
 ```
 
 The first `make up` downloads several GB of images. With an NVIDIA card, use `make up GPU=1`; otherwise the model runs on the processor, which is slower.
+
+## Try the bot
+
+Open http://localhost:8000/simulator, choose who you are and write a message. The label appears when the model has sorted it.
+
+Who gets replies is set in `deploy/local/demo-group.json` with `gets_reply`. Change it, then run `make demo` again. Use made-up names only: the file is in git.
 
 Is everything running? Open http://localhost:8000/readyz. It names each part and says whether it is up.
 

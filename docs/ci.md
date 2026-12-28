@@ -18,6 +18,8 @@ make ci
 | Integration tests | `make it` | The stack |
 | API smoke tests (Postman collection) | `make smoke` | The stack |
 
+`make evaluate` is not part of it: it takes minutes without a graphics card. Run it by hand when a prompt or the model changes.
+
 Before `make ci`, the pipeline needs a `.env`: `cp .env.example .env` is enough. No secrets are needed for these steps.
 
 No pipeline exists yet: who owns CI is still open, see `docs/spec.md`.

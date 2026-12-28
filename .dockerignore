@@ -10,5 +10,6 @@
 coverage.xml
 .coverage
 tests
+evaluation
 docs
 data

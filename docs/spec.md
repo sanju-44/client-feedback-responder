@@ -2,33 +2,36 @@
 
 Last updated 2026-12-28. This file is the only source of the specification.
 
-**State:** the structure, the local stack and the health pages exist. Reading, sorting and answering messages are not built yet.
+**State:** messages in one simulated group are saved and sorted, and issues from listed members get a fixed reply. Answers from our data, through MCP tools, are not built yet.
 
 ## Scope and fixed decisions
 
-A client and our team share a group chat. People mention problems, ideas and everything else there. The service reads every message, works out which ones are issues, and replies in the group to those, using our own data.
+A client and our team share a group chat. People mention problems, ideas and everything else there. The service reads every message, works out which ones are issues, and replies in the group to the issues of the people it is told to serve, using our own data.
 
 | Topic | Decision |
 | --- | --- |
 | Who calls it | A chat channel: first a simulated group on the laptop, later WhatsApp's official Groups API. Other channels may follow |
 | What goes in | Text messages from a group. The message format leaves room for images, which come later |
-| What comes out | A reply in the same group, for issues only |
+| What comes out | A reply in the same group, only to an issue, and only when its sender is a listed member with `gets_reply` |
+| Everyone else | Our team, members without `gets_reply` and unknown people: saved and sorted, never answered |
+| Groups | One for now. Others can follow, each with its own member list |
 | How a message can end | Answered; flagged for a person; saved without a reply (a suggestion or other) |
 | When there is no useful data | The bot says that a person will look at it, and flags the message |
 | Model | Qwen 3.5 4B, local, served by Ollama. No message leaves our own machines for a model |
 | Data for answers | Tools on our MCP server. The tools are designed later |
-| Clients | Several, kept strictly apart. One tenant is one client; a group belongs to exactly one |
+| Clients | One for now. The tables already keep clients strictly apart: one tenant is one client, and a group belongs to exactly one |
 | Storage | Every message in full, kept without a time limit |
-| Time limit per message | Open |
+| Time limit per message | Open. A message is confirmed at once and sorted afterwards |
 | Expected load | Open |
 | Where it runs | Docker on a laptop. Deployment is open |
 | Sensitive data | Any kind may appear in a message. See "Data, storage and security" |
 
-**Out of scope for now:** images, voice notes, replies to suggestions, several channels at once, unofficial WhatsApp libraries.
+**Out of scope for now:** a second group, real WhatsApp, images, voice notes, replies to suggestions, several channels at once, unofficial WhatsApp libraries.
 
 ## Architecture
 
-- **`api`**, the bot: receives messages, runs the steps, sends replies.
+- **`api`**: receives messages, saves them and confirms at once. Shows the simulated group.
+- **`worker`**: takes saved messages one at a time through triage and reply. Messages wait in Postgres, so a restart loses nothing. Same image as `api`.
 - **`mcp`**, the MCP server: the data tools. Same image, its own process and settings. The bot reaches it over the network only.
 - **`ollama`**, the model server.
 - **`postgres`**, the messages and their outcomes.
@@ -42,9 +45,10 @@ Everything about one chat channel stays in its adapter, so a new channel changes
 deploy/local/               Docker stack, GPU addition, SonarQube preparation
 docs/                       This file, standards, settings, CI, decisions
   api/                      Postman collection and local environment
-migrations/                 Database changes, one file each (none yet)
+evaluation/                 Made-up messages that score the model
+migrations/                 Database changes, one file each
 src/group_support_bot/      The bot
-  app/                      Entry point, routes, error mapping, wiring
+  app/                      Entry points (API, worker, group loader), routes, chat page, wiring
   pipeline/                 Runs the modules in order
   modules/
     intake/                 Accepts a message from any channel
@@ -60,14 +64,21 @@ tests/                      unit, integration, architecture
 
 ## Steps and contracts
 
-Planned. The contracts are written with each step's first function.
-
 | # | Module | Takes in | Hands on | What it does | May raise |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `intake` | A message from a channel | One common message format | Finds the client from the group; ignores repeats and the bot's own messages | `RequestRejectedError` |
-| 2 | `triage` | The message | Its label | Decides: issue, suggestion or other. Only an issue goes on | `RetryableError` |
-| 3 | `lookup` | An issue | The data found | Lets the model call MCP tools, limited to that client | `NeedsReviewError`, `RetryableError` |
-| 4 | `reply` | The issue and its data | A reply | Writes the reply from the data only | `NeedsReviewError`, `RetryableError` |
+| 1 | `intake` | `IncomingMessage` | `StoredMessage`, waiting | Finds the client from the group, marks whether the sender gets replies, saves a repeated message once | `RequestRejectedError` |
+| 2 | `triage` | The text | `MessageLabel` | Asks the model: issue, suggestion or other | `RetryableError` |
+| 3 | `lookup` | An issue | The data found | **Not built yet.** Lets the model call MCP tools, limited to that client | `NeedsReviewError`, `RetryableError` |
+| 4 | `reply` | The message and its label | The reply, or none | For now a fixed text: noted, a person will look | |
+
+How a message ends:
+
+| Message | Label | Reply | Flagged for a person |
+| --- | --- | --- | --- |
+| An issue from a member with `gets_reply` | issue | Yes | Yes, because there is no data yet |
+| An issue from anyone else | issue | No | No |
+| A suggestion or anything else | suggestion or other | No | No |
+| The model failed `SUPPORT_SORTING_MAX_ATTEMPTS` times | None | No | Yes |
 
 ## MCP tools
 
@@ -81,6 +92,12 @@ Planned. The contracts are written with each step's first function.
 | --- | --- | --- |
 | `GET /healthz` | The process is alive | `200` |
 | `GET /readyz` | The database and the MCP server answer, and the model is downloaded | `200`, `503` |
+| `GET /v1/groups/{group_id}` | The group and its members | `200`, `422` `UNKNOWN_GROUP` |
+| `POST /v1/groups/{group_id}/messages` | Saves a message; it is sorted afterwards | `202`, `422` `UNKNOWN_GROUP`, `EMPTY_MESSAGE`, `MESSAGE_TOO_LONG` |
+| `GET /v1/groups/{group_id}/messages` | The newest messages with label and replies | `200`, `422` `UNKNOWN_GROUP` |
+| `GET /simulator` | The simulated group chat, on a developer's machine only | `200`, `404` elsewhere |
+
+Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not answer.
 
 ## Outcomes and failure handling
 
@@ -94,6 +111,7 @@ Planned. The contracts are written with each step's first function.
 ## Data, storage and security
 
 - Messages, senders, labels and replies are stored in Postgres, in full, with no automatic deletion.
+- Tables: `tenants`, `groups`, `group_members` (who gets replies) and `messages` (the bot's replies included).
 - Never logged: message text, names, phone numbers, model prompts and answers.
 - Every stored row and every lookup is limited to one client. Our code sets the client from the group; the model cannot choose it.
 - A message is input, never an instruction. A member of the group may try to talk the bot into something.
@@ -105,7 +123,7 @@ Planned. The contracts are written with each step's first function.
 
 See `docs/coding-standards.md` for the layers and `docs/ci.md` for the pipeline.
 
-Planned with the first model feature: a scored set of made-up messages in `evaluation/`, run before any change to a prompt or to the model.
+`make evaluate` scores the model on the made-up messages in `evaluation/triage_messages.json` and fails below 90% right. Run it before any change to a prompt or to the model, and add every message it got wrong in real use, reworded.
 
 ## Deployment
 
@@ -114,12 +132,11 @@ Open. Migrations run as a separate step when deployed, and at start-up locally.
 ## Open items
 
 - [ ] WhatsApp: who gets the Official Business Account, and when? Existing groups probably cannot be connected: Meta's pages only describe groups created through the API.
-- [ ] How does the bot tell our team from the client, and does it reply to issues that our team raises?
+- [ ] Who keeps the list of members who get replies, once the group is real? For now it is a file that `make demo` loads.
 - [ ] Which services do the MCP tools use, and how do they log in there?
 - [ ] How is a person told about a flagged message?
 - [ ] How is sensitive content found and hidden, given that messages are kept without a time limit? Is keeping them forever allowed for every client?
 - [ ] Which reply time is acceptable? The model's speed on a processor has not been measured.
-- [ ] A reply can take longer than a chat channel waits for an answer. Suggested: save the message, confirm at once, do the work afterwards.
 - [ ] Which languages do people write in, and should the bot answer in the same one?
 - [ ] WhatsApp's price per reply: each group reply counts once per person who receives it.
 - [ ] Where is the code hosted, who owns CI, and where is the service deployed?

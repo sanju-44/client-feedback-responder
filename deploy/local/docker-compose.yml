@@ -46,7 +46,7 @@ services:
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn group_support_bot.app.main:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 30 --log-config src/group_support_bot/shared/uvicorn_log_config.json"]
     stop_grace_period: 35s
     env_file: .env
-    environment:
+    environment: &stack-addresses
       # Inside the stack, services reach each other by name, not by localhost.
       SUPPORT_DATABASE_URL: postgresql+asyncpg://group_support_bot:group-support-bot-local@postgres:5432/group_support_bot
       SUPPORT_MODEL_URL: http://ollama:11434
@@ -60,6 +60,17 @@ services:
       postgres: {condition: service_healthy}
       ollama: {condition: service_healthy}
       mcp: {condition: service_healthy}
+
+  # Sorts the saved messages, one at a time. Waits for the API, which applies the migrations.
+  worker:
+    build: .
+    command: ["python", "-m", "group_support_bot.app.worker"]
+    # Python stops cleanly on this signal. A message in progress is simply sorted again.
+    stop_signal: SIGINT
+    env_file: .env
+    environment: *stack-addresses
+    depends_on:
+      api: {condition: service_healthy}
 
   # ---------- code quality: make sonar-up ----------
   sonarqube:

@@ -23,8 +23,15 @@ Every setting of the service, as one table. Each environment's configuration is 
 | `SUPPORT_DATABASE_TIMEOUT_SECONDS` | number above 0 | `5` | Tuning | Longest one connect, one statement or one wait for a free connection may take. Migrations have no limit |
 | `SUPPORT_MODEL_URL` | text | none | Every environment | Address of the model server (Ollama), without a closing slash |
 | `SUPPORT_MODEL_NAME` | text | `qwen3.5:4b` | Tuning | The model to use. `make model` downloads it |
+| `SUPPORT_MODEL_TIMEOUT_SECONDS` | number above 0 | `120` | Tuning | Longest one answer of the model may take, loading the model included |
+| `SUPPORT_MODEL_CONTEXT_TOKENS` | whole number above 0 | `8192` | Tuning | How much text the model can take in at once. More needs more memory |
 | `SUPPORT_TOOL_SERVER_URL` | text | none | Every environment | Address of the MCP server, without `/mcp` or a closing slash |
 | `SUPPORT_READINESS_TIMEOUT_SECONDS` | number above 0 | `2` | Tuning | Longest `/readyz` waits for the model server and for the MCP server |
+| `SUPPORT_MESSAGE_MAX_CHARACTERS` | whole number above 0 | `4096` | Tuning | Longest message accepted |
+| `SUPPORT_MESSAGE_PAGE_SIZE` | whole number above 0 | `100` | Tuning | How many of the newest messages a group's list shows |
+| `SUPPORT_SORTING_MAX_ATTEMPTS` | whole number above 0 | `3` | Tuning | Failed attempts before a message is flagged for a person |
+| `SUPPORT_SORTING_RETRY_SECONDS` | number above 0 | `10` | Tuning | Wait after a failed attempt |
+| `SUPPORT_WORKER_POLL_SECONDS` | number above 0 | `1` | Tuning | How often the worker looks for new messages when there are none |
 
 ## The MCP server
 

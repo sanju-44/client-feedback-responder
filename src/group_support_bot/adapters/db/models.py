@@ -2,8 +2,82 @@
 Pydantic contracts. Tables are added through migrations (see make migration).
 """
 
-from sqlalchemy.orm import DeclarativeBase
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, Index, MetaData, UniqueConstraint, false, func
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+# The names in docs/coding-standards.md, given by one rule so that nobody has to type them.
+_NAMING_CONVENTION = {
+    "pk": "pk_%(table_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_N_name)s",
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+}
 
 
 class Base(DeclarativeBase):
-    pass
+    metadata = MetaData(naming_convention=_NAMING_CONVENTION)
+    type_annotation_map = {datetime: DateTime(timezone=True)}  # noqa: RUF012
+
+
+class TenantRow(Base):
+    """One client."""
+
+    __tablename__ = "tenants"
+
+    tenant_id: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class GroupRow(Base):
+    """One group chat, owned by one client."""
+
+    __tablename__ = "groups"
+
+    group_id: Mapped[str] = mapped_column(primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.tenant_id"))
+    name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class GroupMemberRow(Base):
+    """A known person in a group, and whether the bot replies to them."""
+
+    __tablename__ = "group_members"
+
+    group_id: Mapped[str] = mapped_column(ForeignKey("groups.group_id"), primary_key=True)
+    member_id: Mapped[str] = mapped_column(primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.tenant_id"))
+    name: Mapped[str]
+    gets_reply: Mapped[bool]
+
+
+class MessageRow(Base):
+    """A message in a group, the bot's replies included."""
+
+    __tablename__ = "messages"
+    __table_args__ = (
+        UniqueConstraint("group_id", "channel_message_id"),
+        UniqueConstraint("reply_to_message_id"),
+        Index(None, "tenant_id", "group_id", "created_at"),
+        Index(None, "status", "created_at"),
+    )
+
+    message_id: Mapped[str] = mapped_column(primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.tenant_id"))
+    group_id: Mapped[str] = mapped_column(ForeignKey("groups.group_id"))
+    channel_message_id: Mapped[str]
+    sender_id: Mapped[str]
+    sender_name: Mapped[str]
+    text: Mapped[str]
+    sent_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    is_from_bot: Mapped[bool]
+    gets_reply: Mapped[bool]
+    status: Mapped[str]
+    label: Mapped[str | None]
+    needs_person: Mapped[bool] = mapped_column(server_default=false())
+    failed_attempts: Mapped[int] = mapped_column(server_default="0")
+    reply_to_message_id: Mapped[str | None] = mapped_column(ForeignKey("messages.message_id"))

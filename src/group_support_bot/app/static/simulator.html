@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulated group</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eceae5,#191816);--card:light-dark(#fff,#262421);--ink:light-dark(#1c1a17,#f0ede7);--soft:light-dark(#66605a,#aaa399);--line:light-dark(#d6d1c8,#403c36);--bot:light-dark(#dff0e4,#1f3a2a);--accent:#1c6b45}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header,form{background:var(--card);padding:12px max(16px,calc(50vw - 380px))}
+header{border-bottom:1px solid var(--line)}h1{font-size:18px;margin:0}header p{margin:2px 0 0;color:var(--soft);font-size:14px}
+#messages{flex:1;overflow-y:auto;padding:16px max(16px,calc(50vw - 380px));display:flex;flex-direction:column;gap:10px}
+article{background:var(--card);border-radius:10px;padding:9px 13px;max-width:82%;align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}
+article.bot{background:var(--bot);align-self:flex-end}
+.who{font-weight:600;font-size:14px}.quote{border-left:3px solid var(--accent);padding-left:8px;color:var(--soft);font-size:14px;margin:4px 0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:13px}.tags span{border:1px solid var(--line);border-radius:99px;padding:1px 9px;color:var(--soft)}
+.tags .issue{background:#b3361e;border-color:#b3361e;color:#fff}.tags .suggestion{background:#1f5f99;border-color:#1f5f99;color:#fff}
+form{border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr auto;gap:8px}
+select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+textarea{resize:none;height:44px}button{background:var(--accent);border-color:var(--accent);color:#fff;cursor:pointer}
+#problem{grid-column:1/-1;color:#c8371e;font-size:14px;margin:0}#problem:empty{display:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:560px){form{grid-template-columns:1fr auto}select{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><h1 id="name">Simulated group</h1><p>Made-up messages only. The bot replies to issues from the people marked “gets replies”.</p></header>
+<main id="messages" aria-live="polite"></main>
+<form id="form">
+<select id="sender" aria-label="Write as"></select>
+<textarea id="text" aria-label="Message" placeholder="Write a message, then press Enter" required></textarea>
+<button>Send</button>
+<p id="problem" role="alert"></p>
+</form>
+<script>
+const groupId = new URLSearchParams(location.search).get('group') ?? 'grp_demo';
+const groupUrl = `/v1/groups/${encodeURIComponent(groupId)}`;
+const $ = id => document.getElementById(id);
+const add = (parent, tag, text, className) => {
+  const element = document.createElement(tag);
+  element.textContent = text; element.className = className ?? '';
+  parent.append(element);
+  return element;
+};
+const REASONS = {
+  UNKNOWN_GROUP: 'This group does not exist yet. Run “make demo”, then reload the page.',
+  EMPTY_MESSAGE: 'The message is empty.',
+  MESSAGE_TOO_LONG: 'The message is too long.',
+  DEPENDENCY_UNAVAILABLE: 'The database does not answer. Is the stack running?',
+};
+async function call(url, options) {
+  const response = await fetch(url, options);
+  const body = await response.json();
+  if (!response.ok) throw new Error(REASONS[body.reason_code] ?? `Error ${response.status}`);
+  return body;
+}
+let shown = '';
+function show(messages) {
+  const state = JSON.stringify(messages);
+  if (state === shown) return;
+  shown = state;
+  const box = $('messages');
+  const isAtEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const textById = new Map(messages.map(m => [m.message_id, m.text]));
+  box.replaceChildren();
+  for (const message of messages) {
+    const card = add(box, 'article', '', message.is_from_bot ? 'bot' : '');
+    add(card, 'div', message.sender_name, 'who');
+    if (message.reply_to_message_id) add(card, 'div', textById.get(message.reply_to_message_id) ?? '', 'quote');
+    add(card, 'div', message.text);
+    if (message.is_from_bot) continue;
+    const tags = add(card, 'div', '', 'tags');
+    if (message.status === 'waiting') add(tags, 'span', 'sorting…');
+    else add(tags, 'span', message.label ?? 'not sorted', message.label ?? '');
+    if (message.needs_person) add(tags, 'span', 'needs a person');
+  }
+  if (isAtEnd) box.scrollTop = box.scrollHeight;
+}
+async function refresh() {
+  try { show((await call(`${groupUrl}/messages`)).messages); $('problem').textContent = ''; }
+  catch (error) { $('problem').textContent = error.message; }
+}
+$('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const option = $('sender').selectedOptions[0];
+  try {
+    await call(`${groupUrl}/messages`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message_id: crypto.randomUUID(), sender_id: option.value, sender_name: option.dataset.name, text: $('text').value, sent_at: new Date().toISOString()}),
+    });
+    $('text').value = '';
+    await refresh();
+    $('messages').scrollTop = $('messages').scrollHeight;
+  } catch (error) { $('problem').textContent = error.message; }
+});
+$('text').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('form').requestSubmit(); }
+});
+call(groupUrl).then(group => {
+  $('name').textContent = group.name;
+  const people = [...group.members, {member_id: 'demo-stranger', name: 'Someone not on the list', gets_reply: false}];
+  for (const person of people) {
+    const option = add($('sender'), 'option', person.gets_reply ? `${person.name} (gets replies)` : person.name);
+    option.value = person.member_id; option.dataset.name = person.name;
+  }
+}).catch(error => { $('problem').textContent = error.message; });
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

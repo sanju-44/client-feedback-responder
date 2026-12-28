@@ -1,0 +1,61 @@
+import json
+from collections.abc import Callable
+
+import httpx
+import pytest
+
+from group_support_bot.adapters.ollama_model import OllamaModel
+from group_support_bot.shared.errors import ReasonCode, RetryableError
+
+
+def model_answering(answer: Callable[[httpx.Request], httpx.Response]) -> OllamaModel:
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    return OllamaModel(client, "http://model.test", "qwen3.5:4b", context_tokens=8192)
+
+
+def refuse_connection(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectError("refused", request=request)
+
+
+def chat_response(content: str) -> httpx.Response:
+    return httpx.Response(
+        200, json={"message": {"content": content}, "prompt_eval_count": 120, "eval_count": 8}
+    )
+
+
+async def test_model_must_choose_from_the_options_and_sees_the_message_as_text() -> None:
+    requests: list[dict[str, object]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return chat_response('{"choice": "issue"}')
+
+    choice = await model_answering(answer).choose("Sort it.", "It broke", ["issue", "other"])
+
+    assert choice == "issue"
+    (sent,) = requests
+    assert sent["messages"] == [
+        {"role": "system", "content": "Sort it."},
+        {"role": "user", "content": "It broke"},
+    ]
+    assert '"enum": ["issue", "other"]' in json.dumps(sent["format"])
+
+
+@pytest.mark.parametrize("content", ["", "no json", "[]", '{"other_key": "issue"}'])
+async def test_unusable_answer_can_be_tried_again(content: str) -> None:
+    model = model_answering(lambda _: chat_response(content))
+
+    with pytest.raises(RetryableError) as raised:
+        await model.choose("Sort it.", "It broke", ["issue"])
+
+    assert raised.value.reason is ReasonCode.MODEL_ANSWER_UNUSABLE
+
+
+@pytest.mark.parametrize("answer", [refuse_connection, lambda _: httpx.Response(500)])
+async def test_model_server_failure_can_be_tried_again(
+    answer: Callable[[httpx.Request], httpx.Response],
+) -> None:
+    with pytest.raises(RetryableError) as raised:
+        await model_answering(answer).choose("Sort it.", "It broke", ["issue"])
+
+    assert raised.value.reason is ReasonCode.DEPENDENCY_UNAVAILABLE

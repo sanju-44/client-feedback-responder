@@ -1,8 +1,13 @@
 """Request and response shapes of the public API. Versioned with /v1: change them with care."""
 
-from pydantic import BaseModel
+from typing import Annotated
 
+from pydantic import AwareDatetime, BaseModel, StringConstraints
+
+from group_support_bot.shared.contracts import MessageLabel, MessageStatus
 from group_support_bot.shared.errors import ReasonCode
+
+ShortText = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
 
 class HealthResponse(BaseModel):
@@ -20,3 +25,49 @@ class ErrorResponse(BaseModel):
     request_id: str
     reason_code: ReasonCode
     error_id: str | None = None
+
+
+class SendMessageRequest(BaseModel):
+    """A message for a group. Sending the same `message_id` again changes nothing."""
+
+    message_id: ShortText
+    sender_id: ShortText
+    sender_name: ShortText
+    text: str
+    sent_at: AwareDatetime
+
+
+class SavedMessageResponse(BaseModel):
+    message_id: str
+    status: MessageStatus
+
+
+class MemberResponse(BaseModel):
+    member_id: str
+    name: str
+    gets_reply: bool
+
+
+class GroupResponse(BaseModel):
+    group_id: str
+    name: str
+    members: list[MemberResponse]
+
+
+class MessageResponse(BaseModel):
+    """`label` is empty while a message waits, for the bot's replies, and when sorting failed."""
+
+    message_id: str
+    sender_id: str
+    sender_name: str
+    text: str
+    sent_at: AwareDatetime
+    is_from_bot: bool
+    status: MessageStatus
+    label: MessageLabel | None
+    needs_person: bool
+    reply_to_message_id: str | None
+
+
+class MessageListResponse(BaseModel):
+    messages: list[MessageResponse]

@@ -14,6 +14,10 @@ class LogEvent(StrEnum):
     SERVICE_STOPPING = "service.stopping"
     SERVICE_START_FAILED = "service.start_failed"
     API_REQUEST = "api.request"
+    MESSAGE_SORTED = "message.sorted"
+    MESSAGE_SORT_FAILED = "message.sort_failed"
+    MODEL_ANSWERED = "model.answered"
+    WORKER_PAUSED = "worker.paused"
     UNHANDLED_EXCEPTION = "unhandled_exception"
 
 

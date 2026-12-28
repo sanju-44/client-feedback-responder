@@ -72,6 +72,16 @@ class Settings(BaseSettings):
     model_name: str = "qwen3.5:4b"
     tool_server_url: str
     readiness_timeout_seconds: PositiveFloat = 2
+    # Long, because the first answer includes loading the model.
+    model_timeout_seconds: PositiveFloat = 120
+    model_context_tokens: PositiveInt = 8192
+
+    message_max_characters: PositiveInt = 4096
+    message_page_size: PositiveInt = 100
+
+    sorting_max_attempts: PositiveInt = 3
+    sorting_retry_seconds: PositiveFloat = 10
+    worker_poll_seconds: PositiveFloat = 1
 
     @classmethod
     def settings_customise_sources(

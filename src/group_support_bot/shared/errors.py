@@ -9,10 +9,14 @@ from enum import StrEnum
 class ReasonCode(StrEnum):
     # Refused: the caller must send something else
     INVALID_REQUEST = "INVALID_REQUEST"
+    UNKNOWN_GROUP = "UNKNOWN_GROUP"
+    EMPTY_MESSAGE = "EMPTY_MESSAGE"
+    MESSAGE_TOO_LONG = "MESSAGE_TOO_LONG"
     # Processed, but a person must look
     CHECK_FAILED = "CHECK_FAILED"
     # System failures
     DEPENDENCY_UNAVAILABLE = "DEPENDENCY_UNAVAILABLE"
+    MODEL_ANSWER_UNUSABLE = "MODEL_ANSWER_UNUSABLE"
     INTERNAL_ERROR = "INTERNAL_ERROR"
 
 

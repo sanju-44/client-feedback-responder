@@ -10,7 +10,7 @@ from fastapi import FastAPI, Request, Response
 from pydantic import ValidationError
 
 from group_support_bot.app.errors import register_error_handlers, unhandled_error_response
-from group_support_bot.app.routes import health
+from group_support_bot.app.routes import groups, health, simulator
 from group_support_bot.app.wiring import close_connections
 from group_support_bot.shared.log_events import LogEvent
 from group_support_bot.shared.logging import configure_logging
@@ -90,6 +90,8 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     app.middleware("http")(track_request)
     app.include_router(health.router)
+    app.include_router(groups.router)
+    app.include_router(simulator.router)
     return app
 
 
