@@ -137,7 +137,7 @@ Every acceptance criterion has a test. Test data is synthetic. Coverage on new c
 
 ## Git and review
 
-- Branch: `feature/<short-name>`, `fix/<short-name>`.
+- Branch: one, `dev`. All work is committed there and pushed right away. No other branches.
 - Commits: Conventional Commits, with the part it touches as the scope: `feat(triage): sort messages`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
-- One concern per pull request, one reviewer.
+- One concern per commit.
 - Reviewer checklist: tests cover the criteria, `make check` green, names follow this file, nothing from the "Do not" list in `CLAUDE.md`, `docs/spec.md` still true.
