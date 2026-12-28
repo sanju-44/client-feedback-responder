@@ -1,0 +1,16 @@
+# Added by `make up GPU=windows`, for a graphics chip that Docker cannot use, such as Intel Arc.
+# The model runs in Ollama on Windows instead of in the container.
+services:
+  # Not started: Ollama on Windows answers on the same port.
+  ollama:
+    scale: 0
+
+  api:
+    environment: &model-on-windows
+      SUPPORT_MODEL_URL: http://host.docker.internal:11434
+
+  worker:
+    environment: *model-on-windows
+
+  whatsapp:
+    environment: *model-on-windows

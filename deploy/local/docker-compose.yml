@@ -16,7 +16,8 @@ services:
       interval: 5s
       retries: 10
 
-  # Runs the model on the processor. `make up GPU=1` adds docker-compose.gpu.yml for an NVIDIA card.
+  # Runs the model on the processor. `make up GPU=1` adds docker-compose.gpu.yml for an NVIDIA card,
+  # `make up GPU=windows` adds docker-compose.gpu-windows.yml to use Ollama on Windows instead.
   ollama:
     image: ollama/ollama:0.40.26
     environment:

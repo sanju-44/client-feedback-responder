@@ -33,6 +33,7 @@ Date: 2026-12-28. Status: accepted.
 ## Notes
 
 - Ollama runs the model on the processor by default. `make up GPU=1` uses an NVIDIA card.
+- `make up GPU=windows` uses Ollama on Windows instead of the container, because Docker on Windows gives containers NVIDIA cards only. It is the one part that then runs outside Docker.
 - The model sits in the external volume `group-support-bot-models`, so `make reset` does not delete it.
 - SonarQube needs a lot of memory. On a laptop, stop the stack before starting it.
 

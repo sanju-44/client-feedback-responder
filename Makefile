@@ -10,7 +10,11 @@ endif
 endif
 
 # GPU=1 runs the model on an NVIDIA card: make up GPU=1
-COMPOSE := docker compose -f deploy/local/docker-compose.yml $(if $(GPU),-f deploy/local/docker-compose.gpu.yml) --project-directory . --env-file .env
+# GPU=windows runs it in Ollama on Windows, for a graphics chip that Docker cannot use.
+MODEL_ON_WINDOWS := $(filter windows,$(GPU))
+GPU_FILE := deploy/local/docker-compose.gpu$(if $(MODEL_ON_WINDOWS),-windows).yml
+COMPOSE := docker compose -f deploy/local/docker-compose.yml $(if $(GPU),-f $(GPU_FILE)) --project-directory . --env-file .env
+OLLAMA := $(if $(MODEL_ON_WINDOWS),ollama,$(COMPOSE) exec ollama ollama)
 MODELS_VOLUME := group-support-bot-models
 NETWORK := group-support-bot_default
 # After the migrations, which `up` runs: the MCP server's own database login.
@@ -39,7 +43,7 @@ up: ## Start the local stack (bot, MCP server, model server, Postgres)
 	@$(TOOLS_ROLE)
 
 model: ## Download the model, once (needs `make up`)
-	@. ./.env && $(COMPOSE) exec ollama ollama pull "$$SUPPORT_MODEL_NAME"
+	@. ./.env && $(OLLAMA) pull "$$SUPPORT_MODEL_NAME"
 
 demo: ## Create or update the simulated group (needs `make up`)
 	uv run python -m group_support_bot.app.load_group deploy/local/demo-group.json

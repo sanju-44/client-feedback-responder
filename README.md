@@ -31,7 +31,20 @@ make evaluate  # scores the model on made-up messages
 make down      # stop everything, keep the data
 ```
 
-The first `make up` downloads several GB of images. With an NVIDIA card, use `make up GPU=1`; otherwise the model runs on the processor, which is slower.
+The first `make up` downloads several GB of images. The model runs on the processor, which is slow, unless you use a graphics card.
+
+### With a graphics card
+
+**NVIDIA:** use `make up GPU=1`.
+
+**Another card or chip, on Windows:** Docker cannot use it, so the model runs in [Ollama](https://ollama.com/download/windows) on Windows instead. Tried with an Intel Arc 140T.
+
+1. For a chip that is built into the processor, set the Windows environment variable `OLLAMA_IGPU_ENABLE` to `1`. Ollama ignores the chip without it. If Ollama is running, quit it.
+2. Run `make up GPU=windows`.
+3. Start Ollama. It has to run whenever the bot does.
+4. Once: `make model GPU=windows` downloads the model into this Ollama.
+
+When the bot has sorted a message, `ollama ps` shows `100% GPU`. Add `GPU=windows` to `make whatsapp` too. To go back to the processor, quit Ollama and run `make up`: both answer on port 11434, so only one can run.
 
 ## Try the bot
 
@@ -41,7 +54,7 @@ Who gets replies is set in `deploy/local/demo-group.json` with `gets_reply`. Cha
 
 The bot answers from the known issues in `deploy/local/demo-known-issues.json`. Change them and run `make demo` again. For a real client, keep the list in `data/` and run `make known-issues known_issues=data/known-issues.json`; its `tenant_id` must be the one in the group's file. The client reads the solutions as they are, so keep internal details out.
 
-The model stays in memory and uses about 6 GB while the stack runs. `make down` frees it.
+The model stays in memory and uses about 6 GB while the stack runs. `make down` frees it. With `GPU=windows`, Ollama frees it after five quiet minutes, and the next message waits about 15 seconds longer.
 
 For real WhatsApp messages, follow `docs/whatsapp-setup.md`.
 

@@ -37,7 +37,7 @@ A client and our team share a group chat. People mention problems, ideas and eve
 - **`whatsapp`**, the webhook: receives what Meta reports and saves it. The only part that may be reached from the internet. Started with `make whatsapp`.
 - **`tunnel`**: gives the webhook a public address for a trial. Off until `make tunnel`.
 - **`mcp`**, the MCP server: the data tools. Same image, its own process and settings. The bot reaches it over the network only.
-- **`ollama`**, the model server.
+- **`ollama`**, the model server. With `make up GPU=windows`, Ollama on Windows takes its place.
 - **`postgres`**, the messages and their outcomes.
 
 Everything about one chat channel stays in its adapter, so a new channel changes no step.
@@ -46,7 +46,7 @@ Everything about one chat channel stays in its adapter, so a new channel changes
 
 ```
 .claude/                    What Claude may do, hooks, skills
-deploy/local/               Docker stack, GPU addition, SonarQube preparation
+deploy/local/               Docker stack, GPU additions, SonarQube preparation
 docs/                       This file, standards, settings, CI, decisions
   api/                      Postman collection and local environment
 evaluation/                 Made-up messages that score the model
