@@ -1,0 +1,12 @@
+# Secret scanning (runs in pre-commit). Uses gitleaks' default rules.
+[extend]
+useDefault = true
+
+# These files hold local-only development credentials by design (Docker stack, Postman).
+# Real secrets never go in the repository: a secrets manager when deployed, .env locally.
+[allowlist]
+paths = [
+  '''deploy/local/''',
+  '''\.env\.example''',
+  '''docs/api/local\.postman_environment\.json''',
+]

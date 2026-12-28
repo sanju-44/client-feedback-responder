@@ -1,0 +1,8 @@
+# Every text file is stored and checked out with LF, on every machine.
+* text=auto eol=lf
+
+# Never convert these.
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary

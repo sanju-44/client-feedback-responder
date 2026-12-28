@@ -1,0 +1,108 @@
+"""Typed settings, loaded from SUPPORT_* environment variables and checked at start-up.
+
+Environment variables win over `.env`, which exists only on a developer's machine. A SUPPORT_
+variable that matches no setting stops the service; variables without the prefix are untouched.
+"""
+
+import os
+from enum import StrEnum
+from functools import lru_cache
+from typing import Any
+
+from pydantic import PositiveFloat, PositiveInt, ValidationError
+from pydantic.fields import FieldInfo
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+
+ENV_PREFIX = "SUPPORT_"
+
+
+class Environment(StrEnum):
+    LOCAL = "local"
+    STAGING = "staging"
+    PRODUCTION = "production"
+
+
+class LogLevel(StrEnum):
+    INFO = "INFO"
+    WARNING = "WARNING"
+    ERROR = "ERROR"
+
+
+class _UnknownEnvironmentVariables(PydanticBaseSettingsSource):
+    """Hands over SUPPORT_ environment variables that match no setting, so the model refuses them.
+
+    The stock environment source only looks up known settings and would drop a mistyped name.
+    """
+
+    def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[Any, str, bool]:
+        return None, field_name, False
+
+    def __call__(self) -> dict[str, Any]:
+        prefix = ENV_PREFIX.lower()
+        setting_names = (
+            name.lower().removeprefix(prefix)
+            for name in os.environ
+            if name.lower().startswith(prefix)
+        )
+        return {name: "" for name in setting_names if name not in self.settings_cls.model_fields}
+
+
+class Settings(BaseSettings):
+    """Every setting of the service. Add one together with the first code that reads it."""
+
+    model_config = SettingsConfigDict(
+        env_prefix=ENV_PREFIX,
+        env_file=".env",
+        dotenv_filtering="match_prefix",
+        env_ignore_empty=True,
+        extra="forbid",
+        frozen=True,
+    )
+
+    environment: Environment = Environment.LOCAL
+    log_level: LogLevel = LogLevel.INFO
+
+    database_url: str
+    database_pool_size: PositiveInt = 5
+    # Each database connect, statement and wait for a free connection.
+    database_timeout_seconds: PositiveFloat = 5
+
+    # The model server (Ollama) and the MCP server, without a path or a closing slash.
+    model_url: str
+    model_name: str = "qwen3.5:4b"
+    tool_server_url: str
+    readiness_timeout_seconds: PositiveFloat = 2
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Environment first, then `.env`; unknown SUPPORT_ variables are passed on and refused."""
+        return (
+            init_settings,
+            env_settings,
+            _UnknownEnvironmentVariables(settings_cls),
+            dotenv_settings,
+        )
+
+
+def invalid_setting_names(error: ValidationError) -> list[str]:
+    """The SUPPORT_ variables a failed load complains about. Names only: a value may be a secret."""
+    return sorted(
+        {
+            f"{ENV_PREFIX}{name}".upper()
+            for field_error in error.errors(include_url=False, include_input=False)
+            for name in field_error["loc"][:1]
+        }
+    )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """The settings for this process, read once."""
+    return Settings()

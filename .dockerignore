@@ -1,0 +1,14 @@
+.git
+.venv
+.env
+.idea
+.claude
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.scannerwork
+coverage.xml
+.coverage
+tests
+docs
+data

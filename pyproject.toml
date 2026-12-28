@@ -1,0 +1,157 @@
+[project]
+name = "group-support-bot"
+version = "0.1.0"
+description = "Reads a group chat shared by a client and our team, and replies to the issues in it."
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "alembic>=1.14",
+    "asyncpg>=0.30",
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "mcp>=2.4,<3",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "structlog>=24.4",
+    "uvicorn[standard]>=0.32",
+]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.1",
+    "mypy>=1.13",
+    "pre-commit>=4.0",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/group_support_bot", "src/support_tools"]
+
+# ---------- ruff: lint and format ----------
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # pycodestyle, pyflakes
+    "I",            # import order
+    "N",            # naming conventions
+    "B",            # likely bugs
+    "UP",           # modern syntax
+    "SIM",          # simpler code
+    "C90",          # complexity
+    "S",            # security
+    "RUF",
+    "T20",          # no print
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is how pytest works
+
+# ---------- mypy ----------
+[tool.mypy]
+python_version = "3.15"
+strict = true
+files = ["src"]
+plugins = ["pydantic.mypy"]
+
+# ---------- pytest ----------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: needs the local Docker stack (make up)",
+]
+addopts = "-m 'not integration'"
+
+[tool.coverage.run]
+source = ["src/group_support_bot", "src/support_tools"]
+branch = true
+relative_files = true  # lets SonarQube match paths inside its container
+
+# ---------- import-linter: the architecture rules ----------
+[tool.importlinter]
+root_packages = ["group_support_bot", "support_tools"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: app > pipeline > modules > domain > shared"
+type = "layers"
+layers = [
+    "group_support_bot.app",
+    "group_support_bot.pipeline",
+    "group_support_bot.modules",
+    "group_support_bot.domain",
+    "group_support_bot.shared",
+]
+exhaustive = false
+
+[[tool.importlinter.contracts]]
+name = "Modules never import each other"
+type = "independence"
+modules = [
+    "group_support_bot.modules.intake",
+    "group_support_bot.modules.triage",
+    "group_support_bot.modules.lookup",
+    "group_support_bot.modules.reply",
+]
+
+[[tool.importlinter.contracts]]
+name = "Core code never imports adapters or outside services"
+type = "forbidden"
+source_modules = [
+    "group_support_bot.pipeline",
+    "group_support_bot.modules",
+    "group_support_bot.domain",
+    "group_support_bot.shared",
+]
+forbidden_modules = [
+    "group_support_bot.adapters",
+    "fastapi",
+    "sqlalchemy",
+    "asyncpg",
+    "httpx",
+    "mcp",
+]
+
+[[tool.importlinter.contracts]]
+name = "Adapters only depend on shared"
+type = "forbidden"
+source_modules = ["group_support_bot.adapters"]
+forbidden_modules = [
+    "group_support_bot.app",
+    "group_support_bot.pipeline",
+    "group_support_bot.modules",
+    "group_support_bot.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "The bot never imports the MCP server: it calls it over the network"
+type = "forbidden"
+source_modules = ["group_support_bot"]
+forbidden_modules = ["support_tools"]
+
+[[tool.importlinter.contracts]]
+name = "The MCP server uses only the bot's shared code"
+type = "forbidden"
+source_modules = ["support_tools"]
+forbidden_modules = [
+    "group_support_bot.app",
+    "group_support_bot.pipeline",
+    "group_support_bot.modules",
+    "group_support_bot.domain",
+    "group_support_bot.adapters",
+]

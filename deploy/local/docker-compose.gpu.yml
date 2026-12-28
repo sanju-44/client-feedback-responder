@@ -1,0 +1,10 @@
+# Added by `make up GPU=1`. Needs an NVIDIA card and its driver.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

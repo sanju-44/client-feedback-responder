@@ -1,0 +1,95 @@
+# Local stack. Run through the Makefile: make up, make down, make model, make sonar-up.
+# Every port is open on this laptop only (127.0.0.1), because the services have no login yet.
+name: group-support-bot
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: group_support_bot
+      POSTGRES_USER: group_support_bot
+      POSTGRES_PASSWORD: group-support-bot-local
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U group_support_bot -d group_support_bot"]
+      interval: 5s
+      retries: 10
+
+  # Runs the model on the processor. `make up GPU=1` adds docker-compose.gpu.yml for an NVIDIA card.
+  ollama:
+    image: ollama/ollama:0.40.26
+    ports: ["127.0.0.1:11434:11434"]
+    volumes: [models:/root/.ollama]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 10
+
+  # The MCP server: same image as the bot, different command. It gets no .env on purpose, so it
+  # sees none of the bot's settings, the database password included.
+  mcp:
+    build: .
+    command: ["uvicorn", "support_tools.server:app", "--host", "0.0.0.0", "--port", "8100", "--log-config", "src/group_support_bot/shared/uvicorn_log_config.json"]
+    environment:
+      TOOLS_ALLOWED_HOSTS: '["mcp:*", "localhost:*", "127.0.0.1:*"]'
+    ports: ["127.0.0.1:8100:8100"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8100/healthz', timeout=2)"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    # Locally, migrations run at start-up. When deployed they run as a separate step.
+    # `exec` hands SIGTERM to Uvicorn, which then gives the requests it holds 30 s to finish.
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn group_support_bot.app.main:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 30 --log-config src/group_support_bot/shared/uvicorn_log_config.json"]
+    stop_grace_period: 35s
+    env_file: .env
+    environment:
+      # Inside the stack, services reach each other by name, not by localhost.
+      SUPPORT_DATABASE_URL: postgresql+asyncpg://group_support_bot:group-support-bot-local@postgres:5432/group_support_bot
+      SUPPORT_MODEL_URL: http://ollama:11434
+      SUPPORT_TOOL_SERVER_URL: http://mcp:8100
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/healthz', timeout=2)"]
+      interval: 5s
+      retries: 10
+    depends_on:
+      postgres: {condition: service_healthy}
+      ollama: {condition: service_healthy}
+      mcp: {condition: service_healthy}
+
+  # ---------- code quality: make sonar-up ----------
+  sonarqube:
+    # Pinned: a newer image can change the admin password rules and break make sonar-up.
+    image: sonarqube:26.12.0.136340-community
+    profiles: [quality]
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar-local
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ports: ["127.0.0.1:9000:9000"]
+    volumes: [sonar-data:/opt/sonarqube/data, sonar-extensions:/opt/sonarqube/extensions]
+    depends_on: [sonar-db]
+
+  sonar-db:
+    image: postgres:16-alpine
+    profiles: [quality]
+    environment:
+      POSTGRES_DB: sonar
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar-local
+    volumes: [sonar-db-data:/var/lib/postgresql/data]
+
+volumes:
+  postgres-data:
+  sonar-data:
+  sonar-extensions:
+  sonar-db-data:
+  # External, so `make reset` does not delete the downloaded model. `make up` creates it.
+  models:
+    external: true
+    name: group-support-bot-models

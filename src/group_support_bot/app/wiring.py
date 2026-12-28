@@ -1,0 +1,45 @@
+"""The only file that knows concrete adapters. Builds them once and hands them out."""
+
+import asyncio
+from functools import lru_cache
+
+import httpx
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from group_support_bot.adapters.db.session import create_engine, is_database_reachable
+from group_support_bot.adapters.mcp_tool_server import is_tool_server_reachable
+from group_support_bot.adapters.ollama_model import is_model_ready
+from group_support_bot.shared.settings import get_settings
+
+
+@lru_cache
+def get_engine() -> AsyncEngine:
+    """The database engine, one per process."""
+    settings = get_settings()
+    return create_engine(
+        settings.database_url, settings.database_pool_size, settings.database_timeout_seconds
+    )
+
+
+@lru_cache
+def get_health_client() -> httpx.AsyncClient:
+    """The HTTP client for readiness checks, one per process. Its time limit is short on purpose."""
+    return httpx.AsyncClient(timeout=get_settings().readiness_timeout_seconds)
+
+
+async def close_connections() -> None:
+    """Closes everything built above, at shutdown."""
+    await get_health_client().aclose()
+    await get_engine().dispose()
+
+
+async def readiness_checks() -> dict[str, bool]:
+    """What /readyz reports. Add a check here when a new dependency is added."""
+    settings = get_settings()
+    client = get_health_client()
+    database, model, tool_server = await asyncio.gather(
+        is_database_reachable(get_engine()),
+        is_model_ready(client, settings.model_url, settings.model_name),
+        is_tool_server_reachable(client, settings.tool_server_url),
+    )
+    return {"database": database, "model": model, "tool_server": tool_server}

@@ -1,0 +1,52 @@
+{
+  "info": {
+    "name": "group-support-bot",
+    "description": "Every API scenario lives here once. Open it in Postman with the local environment, or run it with `make smoke`. Add a request for each new endpoint and each of its error cases.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET healthz returns ok",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/healthz"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body says ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET readyz reports every dependency up",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/readyz"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('database is up', () => pm.expect(pm.response.json().checks.database).to.eql(true));",
+                  "pm.test('model is up', () => pm.expect(pm.response.json().checks.model).to.eql(true));",
+                  "pm.test('MCP server is up', () => pm.expect(pm.response.json().checks.tool_server).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
