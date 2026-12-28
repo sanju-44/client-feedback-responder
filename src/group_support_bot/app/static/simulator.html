@@ -19,13 +19,14 @@ article.bot{background:var(--bot);align-self:flex-end}
 form{border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr auto;gap:8px}
 select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
 textarea{resize:none;height:44px}button{background:var(--accent);border-color:var(--accent);color:#fff;cursor:pointer}
+form[hidden]{display:none}
 #problem{grid-column:1/-1;color:#c8371e;font-size:14px;margin:0}#problem:empty{display:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @media(max-width:560px){form{grid-template-columns:1fr auto}select{grid-column:1/-1}}
 </style>
 </head>
 <body>
-<header><h1 id="name">Simulated group</h1><p>Made-up messages only. The bot replies to issues from the people marked “gets replies”.</p></header>
+<header><h1 id="name">Simulated group</h1><p id="about">Made-up messages only. The bot replies to issues from the people marked “gets replies”.</p></header>
 <main id="messages" aria-live="polite"></main>
 <form id="form">
 <select id="sender" aria-label="Write as"></select>
@@ -69,7 +70,11 @@ function show(messages) {
     add(card, 'div', message.sender_name, 'who');
     if (message.reply_to_message_id) add(card, 'div', textById.get(message.reply_to_message_id) ?? '', 'quote');
     add(card, 'div', message.text);
-    if (message.is_from_bot) continue;
+    if (message.is_from_bot) {
+      const note = {waiting: 'sending…', sending: 'sending…', failed: 'may not have arrived'}[message.delivery_status];
+      if (note) add(add(card, 'div', '', 'tags'), 'span', note, message.delivery_status === 'failed' ? 'issue' : '');
+      continue;
+    }
     const tags = add(card, 'div', '', 'tags');
     if (message.status === 'waiting') add(tags, 'span', 'sorting…');
     else add(tags, 'span', message.label ?? 'not sorted', message.label ?? '');
@@ -100,6 +105,10 @@ $('text').addEventListener('keydown', event => {
 });
 call(groupUrl).then(group => {
   $('name').textContent = group.name;
+  if (group.channel !== 'simulator') {
+    $('form').hidden = true;
+    $('about').textContent = 'Real messages, shown on this laptop only. Write to the bot in WhatsApp.';
+  }
   const people = [...group.members, {member_id: 'demo-stranger', name: 'Someone not on the list', gets_reply: false}];
   for (const person of people) {
     const option = add($('sender'), 'option', person.gets_reply ? `${person.name} (gets replies)` : person.name);

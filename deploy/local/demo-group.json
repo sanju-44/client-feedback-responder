@@ -3,11 +3,25 @@
   "group": {
     "group_id": "grp_demo",
     "tenant_id": "ten_demo",
+    "channel": "simulator",
+    "channel_group_id": "grp_demo",
     "name": "Demo project group",
     "members": [
-      { "member_id": "demo-asha", "name": "Asha (client)", "gets_reply": true },
-      { "member_id": "demo-daniel", "name": "Daniel (client)", "gets_reply": true },
-      { "member_id": "demo-meera", "name": "Meera (our team)", "gets_reply": false }
+      {
+        "member_id": "demo-asha",
+        "name": "Asha (client)",
+        "gets_reply": true
+      },
+      {
+        "member_id": "demo-daniel",
+        "name": "Daniel (client)",
+        "gets_reply": true
+      },
+      {
+        "member_id": "demo-meera",
+        "name": "Meera (our team)",
+        "gets_reply": false
+      }
     ]
   }
 }

@@ -1,11 +1,25 @@
 from pathlib import Path
 
-from group_support_bot.app.load_group import GroupFile
+import pytest
 
-DEMO_FILE = Path(__file__).parents[2] / "deploy/local/demo-group.json"
+from group_support_bot.app.load_group import GroupFile, with_plain_phone_numbers
+from group_support_bot.shared.contracts import ChannelName, GroupMember
+from tests.unit.fakes import GROUP
+
+GROUP_FILES = Path(__file__).parents[2] / "deploy/local"
 
 
-def test_demo_group_file_is_valid_and_has_both_kinds_of_members() -> None:
-    demo = GroupFile.model_validate_json(DEMO_FILE.read_text(encoding="utf-8"))
+@pytest.mark.parametrize("name", ["demo-group.json", "whatsapp-group.example.json"])
+def test_group_file_is_valid(name: str) -> None:
+    GroupFile.model_validate_json((GROUP_FILES / name).read_text(encoding="utf-8"))
 
-    assert {member.gets_reply for member in demo.group.members} == {True, False}
+
+@pytest.mark.parametrize(
+    ("written", "stored"),
+    [("+91 98765-43210", "919876543210"), ("919876543210", "919876543210"), ("IN.42", "IN.42")],
+)
+def test_phone_number_is_stored_as_whatsapp_reports_it(written: str, stored: str) -> None:
+    member = GroupMember(member_id=written, name="Asha", gets_reply=True)
+    group = GROUP.model_copy(update={"channel": ChannelName.WHATSAPP, "members": (member,)})
+
+    assert with_plain_phone_numbers(group).members[0].member_id == stored

@@ -2,8 +2,9 @@
 
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
+from typing import Never
 
 import structlog
 from fastapi import FastAPI, Request, Response
@@ -35,15 +36,20 @@ def load_settings_or_exit() -> Settings:
     try:
         return get_settings()
     except ValidationError as error:
-        configure_logging(LogLevel.ERROR)
-        logger = structlog.get_logger()
-        for setting_name in invalid_setting_names(error):
-            logger.error(LogEvent.SERVICE_START_FAILED, setting_name=setting_name)
-        raise SystemExit(_START_FAILED_EXIT_CODE) from None
+        bad_names = invalid_setting_names(error)
+    exit_with_bad_settings(bad_names)
+
+
+def exit_with_bad_settings(variable_names: Iterable[str]) -> Never:
+    """Logs each variable's name, never its value, and stops the process."""
+    configure_logging(LogLevel.ERROR)
+    for variable_name in variable_names:
+        structlog.get_logger().error(LogEvent.SERVICE_START_FAILED, setting_name=variable_name)
+    raise SystemExit(_START_FAILED_EXIT_CODE)
 
 
 @asynccontextmanager
-async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def run_service(_: FastAPI) -> AsyncIterator[None]:
     """Start-up and shutdown. Uvicorn leaves this only after the requests it holds have finished."""
     settings = load_settings_or_exit()
     configure_logging(settings.log_level)
@@ -84,11 +90,16 @@ async def track_request(
     return response
 
 
-def create_app() -> FastAPI:
-    """The application with its handlers, middleware and routes."""
-    app = FastAPI(title="group-support-bot", version="0.1.0", lifespan=_lifespan)
+def prepare_app(app: FastAPI) -> None:
+    """What every HTTP entry point needs: error answers, request IDs and one log line a request."""
     register_error_handlers(app)
     app.middleware("http")(track_request)
+
+
+def create_app() -> FastAPI:
+    """The application with its handlers, middleware and routes."""
+    app = FastAPI(title="group-support-bot", version="0.1.0", lifespan=run_service)
+    prepare_app(app)
     app.include_router(health.router)
     app.include_router(groups.router)
     app.include_router(simulator.router)

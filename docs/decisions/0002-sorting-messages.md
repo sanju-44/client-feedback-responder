@@ -14,5 +14,5 @@ Date: 2026-12-28. Status: accepted.
 ## Why
 
 - The model can take seconds per message, and a chat channel does not wait that long.
-- One worker is enough for one group. Finishing a message is guarded in the database, so even two workers could never post two replies.
+- One worker is enough for one group. Finishing a message is guarded in the database, so a message never gets two replies. Since 0003, exactly one worker may run.
 - A small model without data would invent answers. A fixed text cannot.

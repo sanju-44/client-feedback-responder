@@ -7,6 +7,9 @@ from group_support_bot.adapters.message_repository import MessageRepository
 from group_support_bot.app import wiring
 from group_support_bot.pipeline.message_flow import FlowResult, process_next_message
 from group_support_bot.shared.contracts import (
+    ChannelName,
+    DeliveryStatus,
+    FailedDelivery,
     Group,
     GroupMember,
     MessageLabel,
@@ -18,7 +21,12 @@ from tests.unit.fakes import incoming_message
 
 pytestmark = pytest.mark.integration
 
-ISSUE_WITH_REPLY = MessageOutcome(label=MessageLabel.ISSUE, needs_person=True, reply_text="Noted")
+ISSUE_WITH_REPLY = MessageOutcome(
+    label=MessageLabel.ISSUE,
+    needs_person=False,
+    reply_text="Noted",
+    reply_delivery=DeliveryStatus.WAITING,
+)
 
 
 async def saved_group(repository: MessageRepository) -> Group:
@@ -26,7 +34,12 @@ async def saved_group(repository: MessageRepository) -> Group:
     unique = uuid.uuid4().hex
     asha = GroupMember(member_id="asha", name="Asha", gets_reply=True)
     group = Group(
-        group_id=f"grp_{unique}", tenant_id=f"ten_{unique}", name="Test group", members=(asha,)
+        group_id=f"grp_{unique}",
+        tenant_id=f"ten_{unique}",
+        channel=ChannelName.WHATSAPP,
+        channel_group_id=f"channel_{unique}",
+        name="Test group",
+        members=(asha,),
     )
     await repository.save_group(group, tenant_name="Test client")
     return group
@@ -42,6 +55,12 @@ async def test_group_is_found_with_exactly_the_members_saved_last(
     await repository.save_group(changed, tenant_name="Test client")
 
     assert await repository.find_group(group.group_id) == changed
+    assert (
+        await repository.find_channel_group(ChannelName.WHATSAPP, group.channel_group_id) == changed
+    )
+    assert (
+        await repository.find_channel_group(ChannelName.SIMULATOR, group.channel_group_id) is None
+    )
     assert await repository.find_group("grp_unknown") is None
 
 
@@ -66,7 +85,7 @@ async def test_message_never_gets_a_second_reply(repository: MessageRepository) 
     assert (issue.status, issue.label, issue.needs_person) == (
         MessageStatus.DONE,
         MessageLabel.ISSUE,
-        True,
+        False,
     )
     assert reply.is_from_bot
     assert reply.reply_to_message_id == issue.message_id
@@ -118,3 +137,80 @@ async def test_real_model_sorts_an_issue_and_the_reply_is_posted(
     issue, reply = await repository.list_messages(group, limit=10)
     assert issue.label is MessageLabel.ISSUE
     assert reply.reply_to_message_id == issue.message_id
+
+
+async def answered_issue(repository: MessageRepository) -> Group:
+    """A group with one issue whose reply is the only one waiting to be sent."""
+    while (left_over := await repository.claim_next_reply()) is not None:
+        await repository.mark_reply_failed(left_over)
+    group = await saved_group(repository)
+    message = await repository.save_message(group, incoming_message(), gets_reply=True)
+    await repository.save_outcome(message, ISSUE_WITH_REPLY)
+    return group
+
+
+async def test_reply_is_claimed_once_and_marked_as_sent(repository: MessageRepository) -> None:
+    group = await answered_issue(repository)
+
+    reply = await repository.claim_next_reply()
+    assert reply is not None
+    assert (reply.channel_group_id, reply.recipient_id, reply.quoted_message_id) == (
+        group.channel_group_id,
+        "asha",
+        "m1",
+    )
+    assert await repository.claim_next_reply() is None
+    await repository.mark_reply_sent(reply, "wamid.reply")
+
+    issue, sent = await repository.list_messages(group, limit=10)
+    assert sent.delivery_status is DeliveryStatus.SENT
+    assert not issue.needs_person
+
+
+async def test_returned_reply_waits_again(repository: MessageRepository) -> None:
+    group = await answered_issue(repository)
+    reply = await repository.claim_next_reply()
+    assert reply is not None
+
+    assert await repository.return_reply(reply) == 1
+    assert await repository.claim_next_reply() == reply
+    await repository.mark_reply_failed(reply)
+
+    issue, failed = await repository.list_messages(group, limit=10)
+    assert failed.delivery_status is DeliveryStatus.FAILED
+    assert issue.needs_person
+
+
+async def test_interrupted_reply_is_flagged_and_not_sent_again(
+    repository: MessageRepository,
+) -> None:
+    group = await answered_issue(repository)
+    await repository.claim_next_reply()
+
+    assert await repository.fail_interrupted_replies() == 1
+
+    assert await repository.claim_next_reply() is None
+    issue, _ = await repository.list_messages(group, limit=10)
+    assert issue.needs_person
+
+
+async def test_reply_that_never_arrived_is_flagged_in_its_own_group_only(
+    repository: MessageRepository,
+) -> None:
+    group = await answered_issue(repository)
+    other_group = await saved_group(repository)
+    reply = await repository.claim_next_reply()
+    assert reply is not None
+    await repository.mark_reply_sent(reply, "wamid.lost")
+
+    def lost_in(channel_group_id: str) -> FailedDelivery:
+        return FailedDelivery(channel_group_id=channel_group_id, channel_message_id="wamid.lost")
+
+    whatsapp = ChannelName.WHATSAPP
+    assert not await repository.fail_sent_reply(whatsapp, lost_in(other_group.channel_group_id))
+    assert not await repository.fail_sent_reply(whatsapp, lost_in("unknown"))
+    assert await repository.fail_sent_reply(whatsapp, lost_in(group.channel_group_id))
+
+    issue, failed = await repository.list_messages(group, limit=10)
+    assert failed.delivery_status is DeliveryStatus.FAILED
+    assert issue.needs_person

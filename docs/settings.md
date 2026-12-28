@@ -29,9 +29,14 @@ Every setting of the service, as one table. Each environment's configuration is 
 | `SUPPORT_READINESS_TIMEOUT_SECONDS` | number above 0 | `2` | Tuning | Longest `/readyz` waits for the model server and for the MCP server |
 | `SUPPORT_MESSAGE_MAX_CHARACTERS` | whole number above 0 | `4096` | Tuning | Longest message accepted |
 | `SUPPORT_MESSAGE_PAGE_SIZE` | whole number above 0 | `100` | Tuning | How many of the newest messages a group's list shows |
-| `SUPPORT_SORTING_MAX_ATTEMPTS` | whole number above 0 | `3` | Tuning | Failed attempts before a message is flagged for a person |
+| `SUPPORT_SORTING_MAX_ATTEMPTS` | whole number above 0 | `3` | Tuning | Failed attempts at sorting a message or sending a reply before a person is told |
 | `SUPPORT_SORTING_RETRY_SECONDS` | number above 0 | `10` | Tuning | Wait after a failed attempt |
 | `SUPPORT_WORKER_POLL_SECONDS` | number above 0 | `1` | Tuning | How often the worker looks for new messages when there are none |
+| `SUPPORT_WHATSAPP_ACCESS_TOKEN` | text (secret) | not set | Every environment with WhatsApp | Lets the worker send replies. Without it, replies wait |
+| `SUPPORT_WHATSAPP_APP_SECRET` | text (secret) | not set | Every environment with WhatsApp | Proves that a notification comes from Meta |
+| `SUPPORT_WHATSAPP_VERIFY_TOKEN` | text (secret) | not set | Every environment with WhatsApp | A text we make up. Meta repeats it when the callback URL is entered |
+| `SUPPORT_WHATSAPP_API_URL` | text | `https://graph.facebook.com/v27.0` | Tuning | Meta's API and its version |
+| `SUPPORT_WHATSAPP_TIMEOUT_SECONDS` | number above 0 | `15` | Tuning | Longest that sending one reply may take |
 
 ## The MCP server
 

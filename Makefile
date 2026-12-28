@@ -1,4 +1,14 @@
 # One-word commands for everything. Run `make help` to list them.
+
+# From PowerShell or the Command Prompt, make would use cmd.exe, which cannot run these commands.
+# Git for Windows brings the right shell. The short path avoids the space in its folder's name.
+GIT_SHELL := C:/PROGRA~1/Git/bin/sh.exe
+ifeq ($(OS),Windows_NT)
+ifneq ($(wildcard $(GIT_SHELL)),)
+SHELL := $(GIT_SHELL)
+endif
+endif
+
 # GPU=1 runs the model on an NVIDIA card: make up GPU=1
 COMPOSE := docker compose -f deploy/local/docker-compose.yml $(if $(GPU),-f deploy/local/docker-compose.gpu.yml) --project-directory . --env-file .env
 MODELS_VOLUME := group-support-bot-models
@@ -7,7 +17,7 @@ NETWORK := group-support-bot_default
 CODE := src tests migrations evaluation
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up model demo evaluate down reset logs fmt lint types imports test check it migrate migration db-check smoke sonar-up sonar ci
+.PHONY: help setup up model demo whatsapp-group whatsapp tunnel tunnel-address tunnel-down evaluate down reset logs fmt lint types imports test check it migrate migration db-check smoke sonar-up sonar ci
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -31,14 +41,41 @@ demo: ## Create or update the simulated group (needs `make up`)
 	uv run python -m group_support_bot.app.load_group deploy/local/demo-group.json
 	@echo "Open http://localhost:8000/simulator"
 
+# ---------- WhatsApp, see docs/whatsapp-setup.md ----------
+whatsapp-group: ## Create or update the WhatsApp chat from data/whatsapp-group.json
+	uv run python -m group_support_bot.app.load_group data/whatsapp-group.json
+
+whatsapp: ## Start the stack with the WhatsApp webhook (needs the SUPPORT_WHATSAPP_ secrets in .env)
+	@docker volume create $(MODELS_VOLUME) > /dev/null
+	BUILDX_BAKE_ENTITLEMENTS_FS=0 $(COMPOSE) --profile whatsapp up -d --build --wait
+
+tunnel: ## Open the webhook to the internet and show its address (needs `make whatsapp`)
+	$(COMPOSE) --profile whatsapp --profile tunnel up -d --no-deps --force-recreate tunnel
+	@$(MAKE) --no-print-directory tunnel-address
+
+tunnel-address: ## Show the webhook's public address, once the tunnel is connected
+	@for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
+		if docker logs group-support-bot-tunnel-1 2>&1 | grep -q 'Registered tunnel connection'; then \
+			address=$$(docker logs group-support-bot-tunnel-1 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1); \
+			echo "Callback URL for Meta: $$address/webhooks/whatsapp"; \
+			exit 0; \
+		fi; \
+		sleep 2; \
+	done; \
+	echo "The tunnel is not connected. This network may block port 7844, see docs/whatsapp-setup.md."; \
+	exit 1
+
+tunnel-down: ## Close the address again
+	$(COMPOSE) --profile whatsapp --profile tunnel rm --stop --force tunnel
+
 down: ## Stop the local stack, keep data
-	$(COMPOSE) --profile quality down
+	$(COMPOSE) --profile '*' down
 
 reset: ## Stop the local stack and delete all local data, except the model
-	$(COMPOSE) --profile quality down -v
+	$(COMPOSE) --profile '*' down -v
 
 logs: ## Follow the logs of the API and the worker
-	$(COMPOSE) logs -f api worker
+	$(COMPOSE) --profile whatsapp logs -f api worker whatsapp
 
 # ---------- code checks (no Docker needed) ----------
 fmt: ## Format and auto-fix

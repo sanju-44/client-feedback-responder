@@ -10,6 +10,7 @@ from group_support_bot.adapters.db.session import create_engine, is_database_rea
 from group_support_bot.adapters.mcp_tool_server import is_tool_server_reachable
 from group_support_bot.adapters.message_repository import MessageRepository
 from group_support_bot.adapters.ollama_model import OllamaModel, is_model_ready
+from group_support_bot.adapters.whatsapp_channel import WhatsAppChannel, WhatsAppWebhook
 from group_support_bot.shared.settings import get_settings
 
 
@@ -47,8 +48,40 @@ def get_message_store() -> MessageRepository:
     return MessageRepository(get_engine())
 
 
+@lru_cache
+def get_whatsapp_client() -> httpx.AsyncClient:
+    """The HTTP client for sending replies, one per process."""
+    return httpx.AsyncClient(timeout=get_settings().whatsapp_timeout_seconds)
+
+
+@lru_cache
+def get_chat_channel() -> WhatsAppChannel | None:
+    """The channel that replies are sent through; None while WhatsApp is not set up."""
+    settings = get_settings()
+    if settings.whatsapp_access_token is None:
+        return None
+    return WhatsAppChannel(
+        get_whatsapp_client(),
+        settings.whatsapp_api_url,
+        settings.whatsapp_access_token.get_secret_value(),
+    )
+
+
+@lru_cache
+def get_channel_webhook() -> WhatsAppWebhook:
+    settings = get_settings()
+    if settings.whatsapp_app_secret is None or settings.whatsapp_verify_token is None:
+        # Never fall back to an empty secret: anyone could sign with that.
+        raise RuntimeError("the WhatsApp secrets are not set")
+    return WhatsAppWebhook(
+        settings.whatsapp_app_secret.get_secret_value(),
+        settings.whatsapp_verify_token.get_secret_value(),
+    )
+
+
 async def close_connections() -> None:
     """Closes everything built above, at shutdown."""
+    await get_whatsapp_client().aclose()
     await get_model_client().aclose()
     await get_health_client().aclose()
     await get_engine().dispose()

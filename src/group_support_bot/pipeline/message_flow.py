@@ -4,9 +4,15 @@ from enum import StrEnum
 
 import structlog
 
+from group_support_bot.modules.intake import api as intake
 from group_support_bot.modules.reply import api as reply
 from group_support_bot.modules.triage import api as triage
-from group_support_bot.shared.contracts import MessageOutcome, StoredMessage
+from group_support_bot.shared.contracts import (
+    ChannelName,
+    DeliveryStatus,
+    MessageOutcome,
+    StoredMessage,
+)
 from group_support_bot.shared.errors import RetryableError
 from group_support_bot.shared.log_events import LogEvent
 from group_support_bot.shared.ports import LanguageModel, MessageStore
@@ -33,12 +39,26 @@ async def process_next_message(
     reply_text = reply.write_reply(message, label)
     has_reply = reply_text is not None
     await store.save_outcome(
-        message, MessageOutcome(label=label, needs_person=has_reply, reply_text=reply_text)
+        message,
+        MessageOutcome(
+            label=label,
+            needs_person=has_reply,
+            reply_text=reply_text,
+            reply_delivery=await _first_delivery_status(message, store) if has_reply else None,
+        ),
     )
     structlog.get_logger().info(
         LogEvent.MESSAGE_SORTED, message_id=message.message_id, label=label, has_reply=has_reply
     )
     return FlowResult.FINISHED
+
+
+async def _first_delivery_status(message: StoredMessage, store: MessageStore) -> DeliveryStatus:
+    """In the simulated group a saved reply is already visible. Any other channel must send it."""
+    group = await intake.get_group(message.group_id, store)
+    if group.channel is ChannelName.SIMULATOR:
+        return DeliveryStatus.SENT
+    return DeliveryStatus.WAITING
 
 
 async def _record_failure(

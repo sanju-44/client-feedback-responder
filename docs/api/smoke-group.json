@@ -3,7 +3,15 @@
   "group": {
     "group_id": "grp_smoke",
     "tenant_id": "ten_smoke",
+    "channel": "simulator",
+    "channel_group_id": "grp_smoke",
     "name": "Postman test group",
-    "members": [{ "member_id": "smoke-client", "name": "Test client", "gets_reply": true }]
+    "members": [
+      {
+        "member_id": "smoke-client",
+        "name": "Test client",
+        "gets_reply": true
+      }
+    ]
   }
 }

@@ -72,6 +72,32 @@ services:
     depends_on:
       api: {condition: service_healthy}
 
+  # ---------- WhatsApp: make whatsapp, make tunnel ----------
+  # Receives what Meta reports.
+  whatsapp:
+    build: .
+    profiles: [whatsapp]
+    command: ["uvicorn", "group_support_bot.app.webhook:app", "--host", "0.0.0.0", "--port", "8200", "--timeout-graceful-shutdown", "30", "--log-config", "src/group_support_bot/shared/uvicorn_log_config.json"]
+    stop_grace_period: 35s
+    env_file: .env
+    environment: *stack-addresses
+    ports: ["127.0.0.1:8200:8200"]
+    networks: [default, internet]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8200/healthz', timeout=2)"]
+      interval: 5s
+      retries: 10
+    depends_on:
+      api: {condition: service_healthy}
+
+  # Gives the webhook a public https address while it runs. It shares a network with the webhook
+  # only, so nothing else on this laptop can be reached through it.
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [tunnel]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://whatsapp:8200"]
+    networks: [internet]
+
   # ---------- code quality: make sonar-up ----------
   sonarqube:
     # Pinned: a newer image can change the admin password rules and break make sonar-up.
@@ -94,6 +120,9 @@ services:
       POSTGRES_USER: sonar
       POSTGRES_PASSWORD: sonar-local
     volumes: [sonar-db-data:/var/lib/postgresql/data]
+
+networks:
+  internet:
 
 volumes:
   postgres-data:

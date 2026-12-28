@@ -9,6 +9,13 @@ from enum import StrEnum
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 
+class ChannelName(StrEnum):
+    """Where a group's messages come from."""
+
+    SIMULATOR = "simulator"
+    WHATSAPP = "whatsapp"
+
+
 class MessageLabel(StrEnum):
     """What triage decides a message is."""
 
@@ -20,6 +27,15 @@ class MessageLabel(StrEnum):
 class MessageStatus(StrEnum):
     WAITING = "waiting"
     DONE = "done"
+
+
+class DeliveryStatus(StrEnum):
+    """What became of a reply. `failed` includes replies that may or may not have arrived."""
+
+    WAITING = "waiting"
+    SENDING = "sending"
+    SENT = "sent"
+    FAILED = "failed"
 
 
 class _Contract(BaseModel):
@@ -35,10 +51,16 @@ class GroupMember(_Contract):
 
 
 class Group(_Contract):
-    """One group chat. It belongs to exactly one client (tenant)."""
+    """One group chat. It belongs to exactly one client (tenant).
+
+    `channel_group_id` is the name its channel knows it by. For one-to-one WhatsApp chats that is
+    the ID of our phone number: everyone who writes to it is a member of the same group here.
+    """
 
     group_id: str
     tenant_id: str
+    channel: ChannelName
+    channel_group_id: str
     name: str
     members: tuple[GroupMember, ...]
 
@@ -69,6 +91,7 @@ class StoredMessage(_Contract):
     label: MessageLabel | None
     needs_person: bool
     reply_to_message_id: str | None
+    delivery_status: DeliveryStatus | None
 
 
 class MessageOutcome(_Contract):
@@ -77,3 +100,34 @@ class MessageOutcome(_Contract):
     label: MessageLabel | None
     needs_person: bool
     reply_text: str | None = None
+    reply_delivery: DeliveryStatus | None = None
+
+
+class OutgoingReply(_Contract):
+    """A reply that a chat channel has to deliver."""
+
+    message_id: str
+    tenant_id: str
+    channel_group_id: str
+    recipient_id: str
+    quoted_message_id: str
+    text: str
+
+
+class ReceivedMessage(_Contract):
+    channel_group_id: str
+    message: IncomingMessage
+
+
+class FailedDelivery(_Contract):
+    """A reply that the channel accepted first and then could not deliver."""
+
+    channel_group_id: str
+    channel_message_id: str
+
+
+class ChannelUpdate(_Contract):
+    """What a chat channel reports in one call."""
+
+    messages: tuple[ReceivedMessage, ...]
+    failed_deliveries: tuple[FailedDelivery, ...]

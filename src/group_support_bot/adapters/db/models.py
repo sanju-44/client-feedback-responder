@@ -35,9 +35,12 @@ class GroupRow(Base):
     """One group chat, owned by one client."""
 
     __tablename__ = "groups"
+    __table_args__ = (UniqueConstraint("channel", "channel_group_id"),)
 
     group_id: Mapped[str] = mapped_column(primary_key=True)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.tenant_id"))
+    channel: Mapped[str]
+    channel_group_id: Mapped[str]
     name: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -63,6 +66,7 @@ class MessageRow(Base):
         UniqueConstraint("reply_to_message_id"),
         Index(None, "tenant_id", "group_id", "created_at"),
         Index(None, "status", "created_at"),
+        Index(None, "delivery_status", "created_at"),
     )
 
     message_id: Mapped[str] = mapped_column(primary_key=True)
@@ -81,3 +85,4 @@ class MessageRow(Base):
     needs_person: Mapped[bool] = mapped_column(server_default=false())
     failed_attempts: Mapped[int] = mapped_column(server_default="0")
     reply_to_message_id: Mapped[str | None] = mapped_column(ForeignKey("messages.message_id"))
+    delivery_status: Mapped[str | None]

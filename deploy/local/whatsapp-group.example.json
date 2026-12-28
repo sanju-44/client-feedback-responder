@@ -1,0 +1,17 @@
+{
+  "tenant_name": "Our first client",
+  "group": {
+    "group_id": "grp_whatsapp",
+    "tenant_id": "ten_whatsapp",
+    "channel": "whatsapp",
+    "channel_group_id": "PHONE-NUMBER-ID-FROM-META",
+    "name": "WhatsApp chats",
+    "members": [
+      {
+        "member_id": "+00 00000 00000",
+        "name": "Your name",
+        "gets_reply": true
+      }
+    ]
+  }
+}

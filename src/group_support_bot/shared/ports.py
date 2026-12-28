@@ -8,11 +8,32 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from group_support_bot.shared.contracts import (
+    ChannelName,
+    ChannelUpdate,
+    FailedDelivery,
     Group,
     IncomingMessage,
     MessageOutcome,
+    OutgoingReply,
     StoredMessage,
 )
+
+
+class ChatChannel(Protocol):
+    async def send_reply(self, reply: OutgoingReply) -> str:
+        """Sends a reply and returns the channel's ID for it.
+
+        Raises RetryableError only when it was certainly not sent, and NeedsReviewError otherwise.
+        """
+        ...
+
+
+class ChannelWebhook(Protocol):
+    def is_verify_token(self, token: str) -> bool: ...
+
+    def is_signed(self, body: bytes, signature: str) -> bool: ...
+
+    def read(self, body: bytes) -> ChannelUpdate: ...
 
 
 class LanguageModel(Protocol):
@@ -23,6 +44,10 @@ class LanguageModel(Protocol):
 
 class MessageStore(Protocol):
     async def find_group(self, group_id: str) -> Group | None: ...
+
+    async def find_channel_group(
+        self, channel: ChannelName, channel_group_id: str
+    ) -> Group | None: ...
 
     async def save_message(
         self, group: Group, message: IncomingMessage, gets_reply: bool
@@ -44,4 +69,29 @@ class MessageStore(Protocol):
 
     async def save_outcome(self, message: StoredMessage, outcome: MessageOutcome) -> None:
         """Finishes a message and posts its reply, together. Does nothing if already finished."""
+        ...
+
+    async def claim_next_reply(self) -> OutgoingReply | None:
+        """The oldest waiting reply of any client, now marked as being sent."""
+        ...
+
+    async def return_reply(self, reply: OutgoingReply) -> int:
+        """Lets a reply that was not sent wait again. Returns how often that has happened."""
+        ...
+
+    async def mark_reply_sent(self, reply: OutgoingReply, channel_message_id: str) -> None: ...
+
+    async def mark_reply_failed(self, reply: OutgoingReply) -> None:
+        """Gives a reply up and flags the message it answers for a person."""
+        ...
+
+    async def fail_interrupted_replies(self) -> int:
+        """Gives up replies whose sending was cut off, as they may have arrived. Returns how many.
+
+        Only the one worker may call this, between two replies.
+        """
+        ...
+
+    async def fail_sent_reply(self, channel: ChannelName, failure: FailedDelivery) -> bool:
+        """Records that a sent reply never arrived. False when no such reply is known."""
         ...

@@ -2,7 +2,7 @@
 
 Last updated 2026-12-28. This file is the only source of the specification.
 
-**State:** messages in one simulated group are saved and sorted, and issues from listed members get a fixed reply. Answers from our data, through MCP tools, are not built yet.
+**State:** messages from one simulated group, and from one-to-one WhatsApp chats, are saved and sorted, and issues from listed members get a fixed reply. WhatsApp was tested against a stand-in for Meta, not yet with a real number. Answers from our data, through MCP tools, are not built yet.
 
 ## Scope and fixed decisions
 
@@ -10,7 +10,7 @@ A client and our team share a group chat. People mention problems, ideas and eve
 
 | Topic | Decision |
 | --- | --- |
-| Who calls it | A chat channel: first a simulated group on the laptop, later WhatsApp's official Groups API. Other channels may follow |
+| Who calls it | A chat channel: a simulated group on the laptop, and WhatsApp's official Cloud API for one-to-one chats. A WhatsApp group follows with the Official Business Account. Other channels may follow |
 | What goes in | Text messages from a group. The message format leaves room for images, which come later |
 | What comes out | A reply in the same group, only to an issue, and only when its sender is a listed member with `gets_reply` |
 | Everyone else | Our team, members without `gets_reply` and unknown people: saved and sorted, never answered |
@@ -26,12 +26,14 @@ A client and our team share a group chat. People mention problems, ideas and eve
 | Where it runs | Docker on a laptop. Deployment is open |
 | Sensitive data | Any kind may appear in a message. See "Data, storage and security" |
 
-**Out of scope for now:** a second group, real WhatsApp, images, voice notes, replies to suggestions, several channels at once, unofficial WhatsApp libraries.
+**Out of scope for now:** a second group, WhatsApp groups, images, voice notes, replies to suggestions, several channels at once, unofficial WhatsApp libraries.
 
 ## Architecture
 
 - **`api`**: receives messages, saves them and confirms at once. Shows the simulated group.
-- **`worker`**: takes saved messages one at a time through triage and reply. Messages wait in Postgres, so a restart loses nothing. Same image as `api`.
+- **`worker`**: takes saved messages one at a time through triage and reply, and sends the replies. Both wait in Postgres, so a restart loses nothing. Exactly one runs. Same image as `api`.
+- **`whatsapp`**, the webhook: receives what Meta reports and saves it. The only part that may be reached from the internet. Started with `make whatsapp`.
+- **`tunnel`**: gives the webhook a public address for a trial. Off until `make tunnel`.
 - **`mcp`**, the MCP server: the data tools. Same image, its own process and settings. The bot reaches it over the network only.
 - **`ollama`**, the model server.
 - **`postgres`**, the messages and their outcomes.
@@ -80,6 +82,15 @@ How a message ends:
 | A suggestion or anything else | suggestion or other | No | No |
 | The model failed `SUPPORT_SORTING_MAX_ATTEMPTS` times | None | No | Yes |
 
+What becomes of a WhatsApp reply:
+
+| Meta's answer | What the bot does |
+| --- | --- |
+| Accepted | `sent`. If Meta later reports a failure: `failed`, and the message is flagged |
+| Not reachable, a rate limit, or temporarily down | Tries again, up to `SUPPORT_SORTING_MAX_ATTEMPTS` times, then `failed` and flagged |
+| Refused for any other reason | `failed` and flagged at once, `REPLY_REFUSED`. The log has Meta's error code |
+| Unclear, such as a broken connection | `failed` and flagged at once, `REPLY_UNCONFIRMED`. It may have arrived, so it is not sent again |
+
 ## MCP tools
 
 | Tool | What it looks up | Outside service |
@@ -96,6 +107,13 @@ How a message ends:
 | `POST /v1/groups/{group_id}/messages` | Saves a message; it is sorted afterwards | `202`, `422` `UNKNOWN_GROUP`, `EMPTY_MESSAGE`, `MESSAGE_TOO_LONG` |
 | `GET /v1/groups/{group_id}/messages` | The newest messages with label and replies | `200`, `422` `UNKNOWN_GROUP` |
 | `GET /simulator` | The simulated group chat, on a developer's machine only | `200`, `404` elsewhere |
+
+The webhook is a service of its own, on port 8200. It has no other routes, and is tested in `tests/` instead of Postman, because it is off by default and every call must be signed.
+
+| Method and path | What it does | Status codes |
+| --- | --- | --- |
+| `GET /webhooks/whatsapp` | Meta confirms the address | `200`, `403` wrong verify token |
+| `POST /webhooks/whatsapp` | Meta reports messages and failed deliveries | `200`, `403` not signed by Meta, `413` too large, `503` so that Meta sends it again |
 
 Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not answer.
 
@@ -117,7 +135,8 @@ Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not an
 - A message is input, never an instruction. A member of the group may try to talk the bot into something.
 - The client reads every reply, so a reply must not contain internal details.
 - Tests use made-up messages only. Real chat files, if ever needed, stay in `data/`, which git ignores and Claude may not read.
-- There is no login yet, so every port is open on this laptop only.
+- There is no login yet, so every port is open on this laptop only. The tunnel, when it runs, reaches the webhook alone, and the webhook refuses what Meta did not sign.
+- Real phone numbers are listed in `data/whatsapp-group.json`, never in git. The WhatsApp secrets are in `.env`.
 
 ## Testing and CI
 
@@ -138,5 +157,6 @@ Open. Migrations run as a separate step when deployed, and at start-up locally.
 - [ ] How is sensitive content found and hidden, given that messages are kept without a time limit? Is keeping them forever allowed for every client?
 - [ ] Which reply time is acceptable? The model's speed on a processor has not been measured.
 - [ ] Which languages do people write in, and should the bot answer in the same one?
+- [ ] What should happen with images and voice notes until the bot can read them? For now they are ignored, and the sender is not told.
 - [ ] WhatsApp's price per reply: each group reply counts once per person who receives it.
 - [ ] Where is the code hosted, who owns CI, and where is the service deployed?

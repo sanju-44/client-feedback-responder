@@ -13,7 +13,7 @@ from group_support_bot.app.schemas import (
 )
 from group_support_bot.app.wiring import get_message_store
 from group_support_bot.modules.intake import api as intake
-from group_support_bot.shared.contracts import IncomingMessage
+from group_support_bot.shared.contracts import ChannelName, IncomingMessage
 from group_support_bot.shared.ports import MessageStore
 from group_support_bot.shared.settings import Settings, get_settings
 
@@ -34,8 +34,11 @@ async def read_group(group_id: str, store: Store) -> GroupResponse:
 async def send_message(
     group_id: str, request: SendMessageRequest, store: Store, settings: CurrentSettings
 ) -> SavedMessageResponse:
-    """Saves a message. The worker sorts it afterwards, so the answer never waits for the model."""
+    """Saves a message in a simulated group; a real one is not found here. The worker sorts it
+    afterwards, so the answer never waits for the model.
+    """
     message = await intake.accept_message(
+        ChannelName.SIMULATOR,
         group_id,
         IncomingMessage(channel_message_id=request.message_id, **request.model_dump()),
         store,

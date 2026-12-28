@@ -1,6 +1,6 @@
 # group-support-bot
 
-Reads a group chat shared by a client and our team, and replies to issues from the people it is told to serve. A local AI model sorts and answers the messages, and an MCP server gives it our data. WhatsApp is the first planned chat source.
+Reads a group chat shared by a client and our team, and replies to issues from the people it is told to serve. A local AI model sorts and answers the messages, and an MCP server gives it our data. Messages come from a simulated group on your laptop, or from WhatsApp.
 
 **State:** a simulated group works: messages are saved, sorted into issue, suggestion or other, and issues from listed people get a “noted, a person will look” reply. Answers from our own data come next.
 
@@ -11,6 +11,7 @@ Reads a group chat shared by a client and our team, and replies to issues from t
 | `docs/spec.md` | What the service does, every design decision, and what is still open |
 | `CLAUDE.md` | The workflow and rules for every change (for people and for Claude) |
 | `docs/coding-standards.md` | How code is written and named |
+| `docs/whatsapp-setup.md` | Connecting a real WhatsApp number, step by step |
 | `docs/settings.md` | Every setting, its default and who sets it |
 | `docs/ci.md` | What the CI pipeline runs |
 
@@ -38,6 +39,8 @@ Open http://localhost:8000/simulator, choose who you are and write a message. Th
 
 Who gets replies is set in `deploy/local/demo-group.json` with `gets_reply`. Change it, then run `make demo` again. Use made-up names only: the file is in git.
 
+For real WhatsApp messages, follow `docs/whatsapp-setup.md`.
+
 Is everything running? Open http://localhost:8000/readyz. It names each part and says whether it is up.
 
 Code quality, when you want it. SonarQube needs a lot of memory, so stop the stack first:
@@ -55,6 +58,7 @@ make sonar     # analyse and wait for the quality gate
 | Bot | http://localhost:8000 | None yet |
 | MCP server | http://localhost:8100/mcp | None yet |
 | Model server (Ollama) | http://localhost:11434 | None |
+| WhatsApp webhook, after `make whatsapp` | http://localhost:8200/webhooks/whatsapp | Only calls signed by Meta |
 | SonarQube | http://localhost:9000 | `admin` / `SONAR_ADMIN_PASSWORD` from `.env` |
 | Postgres | localhost:5432 | `group_support_bot` / `group-support-bot-local` |
 

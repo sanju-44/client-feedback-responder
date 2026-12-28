@@ -14,8 +14,9 @@ from group_support_bot.shared.log_events import scrub_error, scrub_stack
 
 # Uvicorn gives these their own handlers before the service starts; from then on ours is enough.
 _UVICORN_LOGGERS = ("uvicorn", "uvicorn.access")
-# Writes the full address of every call it makes, and an address may hold a customer's value.
-_HTTP_CLIENT_LOGGER = "httpx"
+# These write the full address of every call made or received, and an address may hold a customer's
+# value or a secret. Our own `api.request` line has the path without its query.
+_ADDRESS_LOGGERS = ("httpx", "uvicorn.access")
 
 _TIMESTAMPER = structlog.processors.TimeStamper(fmt="iso", utc=True)
 
@@ -29,7 +30,8 @@ def configure_logging(level: str) -> None:
         uvicorn_logger = logging.getLogger(logger_name)
         uvicorn_logger.handlers.clear()
         uvicorn_logger.propagate = True
-    logging.getLogger(_HTTP_CLIENT_LOGGER).setLevel(logging.WARNING)
+    for logger_name in _ADDRESS_LOGGERS:
+        logging.getLogger(logger_name).setLevel(logging.WARNING)
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

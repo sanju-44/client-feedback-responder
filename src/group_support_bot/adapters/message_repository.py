@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import ColumnElement, delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
@@ -18,12 +18,16 @@ from group_support_bot.adapters.db.models import (
     TenantRow,
 )
 from group_support_bot.shared.contracts import (
+    ChannelName,
+    DeliveryStatus,
+    FailedDelivery,
     Group,
     GroupMember,
     IncomingMessage,
     MessageLabel,
     MessageOutcome,
     MessageStatus,
+    OutgoingReply,
     StoredMessage,
 )
 from group_support_bot.shared.errors import ReasonCode, RetryableError
@@ -34,8 +38,8 @@ _BOT_SENDER_NAME = "Support bot"
 
 
 class MessageRepository:
-    """The Postgres MessageStore. Every query is limited to one tenant, except the two that find
-    out which tenant it is: `find_group` and `next_waiting_message`.
+    """The Postgres MessageStore. Every query is limited to one tenant, except those that find out
+    which tenant it is (the two `find_` methods) and the worker's, which serve all of them.
     """
 
     def __init__(self, engine: AsyncEngine) -> None:
@@ -47,7 +51,13 @@ class MessageRepository:
             await session.merge(TenantRow(tenant_id=group.tenant_id, name=tenant_name))
             await session.flush()
             await session.merge(
-                GroupRow(group_id=group.group_id, tenant_id=group.tenant_id, name=group.name)
+                GroupRow(
+                    group_id=group.group_id,
+                    tenant_id=group.tenant_id,
+                    channel=group.channel,
+                    channel_group_id=group.channel_group_id,
+                    name=group.name,
+                )
             )
             await session.flush()
             await session.execute(
@@ -64,21 +74,31 @@ class MessageRepository:
             )
 
     async def find_group(self, group_id: str) -> Group | None:
+        return await self._find_group(GroupRow.group_id == group_id)
+
+    async def find_channel_group(self, channel: ChannelName, channel_group_id: str) -> Group | None:
+        return await self._find_group(
+            GroupRow.channel == channel, GroupRow.channel_group_id == channel_group_id
+        )
+
+    async def _find_group(self, *conditions: ColumnElement[bool]) -> Group | None:
         async with self._transaction() as session:
-            group = await session.get(GroupRow, group_id)
+            group = await session.scalar(select(GroupRow).where(*conditions))
             if group is None:
                 return None
             members = await session.scalars(
                 select(GroupMemberRow)
                 .where(
                     GroupMemberRow.tenant_id == group.tenant_id,
-                    GroupMemberRow.group_id == group_id,
+                    GroupMemberRow.group_id == group.group_id,
                 )
                 .order_by(GroupMemberRow.name)
             )
             return Group(
                 group_id=group.group_id,
                 tenant_id=group.tenant_id,
+                channel=ChannelName(group.channel),
+                channel_group_id=group.channel_group_id,
                 name=group.name,
                 members=tuple(
                     GroupMember(
@@ -171,7 +191,75 @@ class MessageRepository:
                 .returning(MessageRow.message_id)
             )
             if finished is not None and outcome.reply_text is not None:
-                session.add(_reply_row(message, outcome.reply_text))
+                session.add(_reply_row(message, outcome.reply_text, outcome.reply_delivery))
+
+    async def claim_next_reply(self) -> OutgoingReply | None:
+        async with self._transaction() as session:
+            reply = await session.scalar(
+                select(MessageRow)
+                .where(MessageRow.delivery_status == DeliveryStatus.WAITING)
+                .order_by(MessageRow.created_at)
+                .limit(1)
+                .with_for_update(skip_locked=True)
+            )
+            if reply is None:
+                return None
+            reply.delivery_status = DeliveryStatus.SENDING
+            answered = await session.get_one(MessageRow, reply.reply_to_message_id)
+            group = await session.get_one(GroupRow, reply.group_id)
+            return OutgoingReply(
+                message_id=reply.message_id,
+                tenant_id=reply.tenant_id,
+                channel_group_id=group.channel_group_id,
+                recipient_id=answered.sender_id,
+                quoted_message_id=answered.channel_message_id,
+                text=reply.text,
+            )
+
+    async def return_reply(self, reply: OutgoingReply) -> int:
+        async with self._transaction() as session:
+            attempts = await session.scalars(
+                update(MessageRow)
+                .where(*_is_reply(reply))
+                .values(
+                    delivery_status=DeliveryStatus.WAITING,
+                    failed_attempts=MessageRow.failed_attempts + 1,
+                )
+                .returning(MessageRow.failed_attempts)
+            )
+            return attempts.one()
+
+    async def mark_reply_sent(self, reply: OutgoingReply, channel_message_id: str) -> None:
+        async with self._transaction() as session:
+            await session.execute(
+                update(MessageRow)
+                .where(*_is_reply(reply))
+                .values(delivery_status=DeliveryStatus.SENT, channel_message_id=channel_message_id)
+            )
+
+    async def mark_reply_failed(self, reply: OutgoingReply) -> None:
+        async with self._transaction() as session:
+            await _fail_replies(session, *_is_reply(reply))
+
+    async def fail_interrupted_replies(self) -> int:
+        async with self._transaction() as session:
+            return await _fail_replies(
+                session, MessageRow.delivery_status == DeliveryStatus.SENDING
+            )
+
+    async def fail_sent_reply(self, channel: ChannelName, failure: FailedDelivery) -> bool:
+        group = await self.find_channel_group(channel, failure.channel_group_id)
+        if group is None:
+            return False
+        async with self._transaction() as session:
+            failed_count = await _fail_replies(
+                session,
+                MessageRow.tenant_id == group.tenant_id,
+                MessageRow.group_id == group.group_id,
+                MessageRow.channel_message_id == failure.channel_message_id,
+                MessageRow.is_from_bot.is_(True),
+            )
+        return failed_count > 0
 
     @asynccontextmanager
     async def _transaction(self) -> AsyncIterator[AsyncSession]:
@@ -185,11 +273,35 @@ class MessageRepository:
             raise RetryableError(ReasonCode.DEPENDENCY_UNAVAILABLE, type(error).__name__) from error
 
 
+def _is_reply(reply: OutgoingReply) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
+    return MessageRow.tenant_id == reply.tenant_id, MessageRow.message_id == reply.message_id
+
+
+async def _fail_replies(session: AsyncSession, *conditions: ColumnElement[bool]) -> int:
+    """Marks replies as failed and flags the messages they answer. Returns how many."""
+    answered = await session.scalars(
+        update(MessageRow)
+        .where(*conditions)
+        .values(delivery_status=DeliveryStatus.FAILED)
+        .returning(MessageRow.reply_to_message_id)
+    )
+    answered_ids = answered.all()
+    if answered_ids:
+        await session.execute(
+            update(MessageRow)
+            .where(MessageRow.message_id.in_(answered_ids))
+            .values(needs_person=True)
+        )
+    return len(answered_ids)
+
+
 def _new_message_id() -> str:
     return f"{_MESSAGE_ID_PREFIX}{uuid.uuid4().hex}"
 
 
-def _reply_row(message: StoredMessage, reply_text: str) -> MessageRow:
+def _reply_row(
+    message: StoredMessage, reply_text: str, delivery_status: DeliveryStatus | None
+) -> MessageRow:
     message_id = _new_message_id()
     return MessageRow(
         message_id=message_id,
@@ -204,6 +316,7 @@ def _reply_row(message: StoredMessage, reply_text: str) -> MessageRow:
         gets_reply=False,
         status=MessageStatus.DONE,
         reply_to_message_id=message.message_id,
+        delivery_status=delivery_status,
     )
 
 
@@ -222,4 +335,7 @@ def _to_contract(row: MessageRow) -> StoredMessage:
         label=None if row.label is None else MessageLabel(row.label),
         needs_person=row.needs_person,
         reply_to_message_id=row.reply_to_message_id,
+        delivery_status=(
+            None if row.delivery_status is None else DeliveryStatus(row.delivery_status)
+        ),
     )

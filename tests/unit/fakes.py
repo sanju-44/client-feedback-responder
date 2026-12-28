@@ -4,11 +4,14 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from group_support_bot.shared.contracts import (
+    ChannelName,
+    FailedDelivery,
     Group,
     GroupMember,
     IncomingMessage,
     MessageOutcome,
     MessageStatus,
+    OutgoingReply,
     StoredMessage,
 )
 from group_support_bot.shared.errors import RetryableError
@@ -17,6 +20,8 @@ SENT_AT = datetime(2027, 1, 4, 9, 30, tzinfo=UTC)
 GROUP = Group(
     group_id="grp_test",
     tenant_id="ten_test",
+    channel=ChannelName.SIMULATOR,
+    channel_group_id="grp_test",
     name="Test group",
     members=(
         GroupMember(member_id="asha", name="Asha", gets_reply=True),
@@ -52,15 +57,25 @@ class FakeModel:
 
 
 class FakeStore:
-    """Keeps messages in a list, and outcomes by message ID."""
+    """Keeps messages in a list, and outcomes by message ID. Replies are given by the test."""
 
-    def __init__(self) -> None:
+    def __init__(self, group: Group = GROUP, waiting_replies: Sequence[OutgoingReply] = ()) -> None:
+        self._group = group
+        self.waiting_replies = list(waiting_replies)
+        self.sent_ids: list[str] = []
+        self.failed_replies: list[OutgoingReply] = []
+        self.interrupted_count = 0
+        self.failed_deliveries: list[FailedDelivery] = []
         self.messages: list[StoredMessage] = []
         self.outcomes: dict[str, MessageOutcome] = {}
         self.failed_attempts = 0
 
     async def find_group(self, group_id: str) -> Group | None:
-        return GROUP if group_id == GROUP.group_id else None
+        return self._group if group_id == self._group.group_id else None
+
+    async def find_channel_group(self, channel: ChannelName, channel_group_id: str) -> Group | None:
+        known = (self._group.channel, self._group.channel_group_id)
+        return self._group if (channel, channel_group_id) == known else None
 
     async def save_message(
         self, group: Group, message: IncomingMessage, gets_reply: bool
@@ -79,6 +94,7 @@ class FakeStore:
             label=None,
             needs_person=False,
             reply_to_message_id=None,
+            delivery_status=None,
         )
         self.messages.append(stored)
         return stored
@@ -96,3 +112,25 @@ class FakeStore:
 
     async def save_outcome(self, message: StoredMessage, outcome: MessageOutcome) -> None:
         self.outcomes[message.message_id] = outcome
+
+    async def claim_next_reply(self) -> OutgoingReply | None:
+        return self.waiting_replies.pop(0) if self.waiting_replies else None
+
+    async def return_reply(self, reply: OutgoingReply) -> int:
+        self.waiting_replies.insert(0, reply)
+        self.failed_attempts += 1
+        return self.failed_attempts
+
+    async def mark_reply_sent(self, reply: OutgoingReply, channel_message_id: str) -> None:
+        self.sent_ids.append(channel_message_id)
+
+    async def mark_reply_failed(self, reply: OutgoingReply) -> None:
+        self.failed_replies.append(reply)
+        self.waiting_replies = [waiting for waiting in self.waiting_replies if waiting != reply]
+
+    async def fail_interrupted_replies(self) -> int:
+        return self.interrupted_count
+
+    async def fail_sent_reply(self, channel: ChannelName, failure: FailedDelivery) -> bool:
+        self.failed_deliveries.append(failure)
+        return True

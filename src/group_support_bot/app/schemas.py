@@ -4,7 +4,12 @@ from typing import Annotated
 
 from pydantic import AwareDatetime, BaseModel, StringConstraints
 
-from group_support_bot.shared.contracts import MessageLabel, MessageStatus
+from group_support_bot.shared.contracts import (
+    ChannelName,
+    DeliveryStatus,
+    MessageLabel,
+    MessageStatus,
+)
 from group_support_bot.shared.errors import ReasonCode
 
 ShortText = Annotated[str, StringConstraints(min_length=1, max_length=200)]
@@ -50,6 +55,7 @@ class MemberResponse(BaseModel):
 
 class GroupResponse(BaseModel):
     group_id: str
+    channel: ChannelName
     name: str
     members: list[MemberResponse]
 
@@ -67,6 +73,7 @@ class MessageResponse(BaseModel):
     label: MessageLabel | None
     needs_person: bool
     reply_to_message_id: str | None
+    delivery_status: DeliveryStatus | None
 
 
 class MessageListResponse(BaseModel):

@@ -9,7 +9,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Any
 
-from pydantic import PositiveFloat, PositiveInt, ValidationError
+from pydantic import PositiveFloat, PositiveInt, SecretStr, ValidationError
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
@@ -82,6 +82,13 @@ class Settings(BaseSettings):
     sorting_max_attempts: PositiveInt = 3
     sorting_retry_seconds: PositiveFloat = 10
     worker_poll_seconds: PositiveFloat = 1
+
+    # WhatsApp. Without the three secrets the webhook does not start and no reply is sent.
+    whatsapp_access_token: SecretStr | None = None
+    whatsapp_app_secret: SecretStr | None = None
+    whatsapp_verify_token: SecretStr | None = None
+    whatsapp_api_url: str = "https://graph.facebook.com/v27.0"
+    whatsapp_timeout_seconds: PositiveFloat = 15
 
     @classmethod
     def settings_customise_sources(
