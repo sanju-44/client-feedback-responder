@@ -231,6 +231,154 @@
           ]
         },
         {
+          "name": "POST answer to a message is accepted",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/v1/groups/grp_smoke/messages",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message_id\": \"{{$guid}}\",\n  \"sender_id\": \"smoke-client\",\n  \"sender_name\": \"Test client\",\n  \"sent_at\": \"2027-01-04T09:30:00Z\",\n  \"text\": \"It still happens\",\n  \"reply_to_message_id\": \"{{repeatedMessageId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 202', () => pm.response.to.have.status(202));",
+                  "pm.environment.set('answerId', pm.response.json().message_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST answer to an unknown message is refused",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/v1/groups/grp_smoke/messages",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message_id\": \"{{$guid}}\",\n  \"sender_id\": \"smoke-client\",\n  \"sender_name\": \"Test client\",\n  \"sent_at\": \"2027-01-04T09:30:00Z\",\n  \"text\": \"It still happens\",\n  \"reply_to_message_id\": \"msg_unknown\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('reason is UNKNOWN_QUOTED_MESSAGE', () => pm.expect(pm.response.json().reason_code).to.eql('UNKNOWN_QUOTED_MESSAGE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST image without a caption is accepted",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/v1/groups/grp_smoke/messages",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message_id\": \"{{$guid}}\",\n  \"sender_id\": \"smoke-client\",\n  \"sender_name\": \"Test client\",\n  \"sent_at\": \"2027-01-04T09:30:00Z\",\n  \"image\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 202', () => pm.response.to.have.status(202));",
+                  "pm.environment.set('imageMessageId', pm.response.json().message_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST file that is no image is refused",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/v1/groups/grp_smoke/messages",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message_id\": \"{{$guid}}\",\n  \"sender_id\": \"smoke-client\",\n  \"sender_name\": \"Test client\",\n  \"sent_at\": \"2027-01-04T09:30:00Z\",\n  \"image\": \"bm90IGFuIGltYWdl\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('reason is IMAGE_TYPE_UNSUPPORTED', () => pm.expect(pm.response.json().reason_code).to.eql('IMAGE_TYPE_UNSUPPORTED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET image of a message",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/v1/groups/grp_smoke/messages/{{imageMessageId}}/image"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('it is a PNG image', () => pm.expect(pm.response.headers.get('Content-Type')).to.eql('image/png'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET unknown image is refused",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/v1/groups/grp_smoke/messages/msg_unknown/image"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('reason is UNKNOWN_IMAGE', () => pm.expect(pm.response.json().reason_code).to.eql('UNKNOWN_IMAGE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "GET messages lists what was sent",
           "request": {
             "method": "GET",
@@ -242,7 +390,10 @@
               "script": {
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('there are messages', () => pm.expect(pm.response.json().messages).to.not.be.empty);"
+                  "pm.test('there are messages', () => pm.expect(pm.response.json().messages).to.not.be.empty);",
+                  "const sent = pm.response.json().messages;",
+                  "pm.test('the answer shows what it answers', () => pm.expect(sent.find(m => m.message_id === pm.environment.get('answerId')).reply_to_message_id).to.eql(pm.environment.get('repeatedMessageId')));",
+                  "pm.test('the image is listed', () => pm.expect(sent.find(m => m.message_id === pm.environment.get('imageMessageId')).has_image).to.eql(true));"
                 ]
               }
             }

@@ -15,10 +15,11 @@ from group_support_bot.shared.contracts import (
     MessageLabel,
     MessageOutcome,
     MessageStatus,
+    StoredMessage,
 )
 from group_support_bot.shared.errors import ReasonCode, RetryableError
 from group_support_bot.shared.settings import get_settings
-from tests.unit.fakes import FakeSource, incoming_message
+from tests.unit.fakes import JPEG_IMAGE, PNG_IMAGE, FakeSource, incoming_message
 
 pytestmark = pytest.mark.integration
 
@@ -90,6 +91,61 @@ async def test_message_never_gets_a_second_reply(repository: MessageRepository) 
     )
     assert reply.is_from_bot
     assert reply.reply_to_message_id == issue.message_id
+
+
+async def test_people_can_answer_a_message_that_the_bot_answered(
+    repository: MessageRepository,
+) -> None:
+    group = await saved_group(repository)
+    issue = await repository.save_message(group, incoming_message(), gets_reply=True)
+    await repository.save_outcome(issue, ISSUE_WITH_REPLY)
+
+    for channel_message_id in ("m2", "m3"):
+        await repository.save_message(
+            group,
+            incoming_message(
+                channel_message_id=channel_message_id, reply_to_message_id=issue.message_id
+            ),
+            gets_reply=True,
+        )
+
+    _, *answers = await repository.list_messages(group, limit=10)
+    assert [answer.is_from_bot for answer in answers] == [True, False, False]
+    assert {answer.reply_to_message_id for answer in answers} == {issue.message_id}
+
+
+async def test_message_is_found_in_its_own_group_only(repository: MessageRepository) -> None:
+    group = await saved_group(repository)
+    other = await saved_group(repository)
+    message = await repository.save_message(group, incoming_message(), gets_reply=True)
+
+    async def found_in(place: Group) -> StoredMessage | None:
+        return await repository.find_message(place.tenant_id, place.group_id, message.message_id)
+
+    assert await found_in(group) == message
+    assert await found_in(other) is None
+
+
+async def test_image_is_saved_once_and_shown_in_its_own_group_only(
+    repository: MessageRepository,
+) -> None:
+    group = await saved_group(repository)
+    other = await saved_group(repository)
+
+    message = await repository.save_message(
+        group, incoming_message("", image=PNG_IMAGE), gets_reply=True
+    )
+    repeated = await repository.save_message(
+        group, incoming_message("", image=JPEG_IMAGE), gets_reply=True
+    )
+
+    async def image_in(place: Group) -> bytes | None:
+        return await repository.find_image(place.tenant_id, place.group_id, message.message_id)
+
+    assert repeated == message
+    assert message.has_image
+    assert await image_in(group) == PNG_IMAGE
+    assert await image_in(other) is None
 
 
 async def test_group_never_shows_another_clients_messages(repository: MessageRepository) -> None:

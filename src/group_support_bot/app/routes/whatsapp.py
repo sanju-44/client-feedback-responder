@@ -43,9 +43,7 @@ async def receive_notification(
     body = await _read_body(request)
     if not webhook.is_signed(body, signature):
         raise HTTPException(status.HTTP_403_FORBIDDEN)
-    await process_channel_update(
-        ChannelName.WHATSAPP, webhook.read(body), store, settings.message_max_characters
-    )
+    await process_channel_update(ChannelName.WHATSAPP, webhook.read(body), store, settings)
     return Response(status_code=status.HTTP_200_OK)
 
 

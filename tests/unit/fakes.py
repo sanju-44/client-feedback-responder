@@ -17,6 +17,8 @@ from group_support_bot.shared.contracts import (
 )
 from group_support_bot.shared.errors import RetryableError
 
+PNG_IMAGE = b"\x89PNG\r\n\x1a\nmade up"
+JPEG_IMAGE = b"\xff\xd8\xffmade up"
 SENT_AT = datetime(2027, 1, 4, 9, 30, tzinfo=UTC)
 GROUP = Group(
     group_id="grp_test",
@@ -32,7 +34,11 @@ GROUP = Group(
 
 
 def incoming_message(
-    text: str = "The login page is broken", sender_id: str = "asha", channel_message_id: str = "m1"
+    text: str = "The login page is broken",
+    sender_id: str = "asha",
+    channel_message_id: str = "m1",
+    reply_to_message_id: str | None = None,
+    image: bytes | None = None,
 ) -> IncomingMessage:
     return IncomingMessage(
         channel_message_id=channel_message_id,
@@ -40,6 +46,35 @@ def incoming_message(
         sender_name=sender_id.title(),
         text=text,
         sent_at=SENT_AT,
+        reply_to_message_id=reply_to_message_id,
+        image=image,
+    )
+
+
+def stored_message(
+    text: str = "The login page is broken",
+    message: IncomingMessage | None = None,
+    group: Group = GROUP,
+    gets_reply: bool = True,
+) -> StoredMessage:
+    """What is saved for a message, still waiting to be sorted."""
+    message = message or incoming_message(text)
+    return StoredMessage(
+        message_id=f"msg_{message.channel_message_id}",
+        tenant_id=group.tenant_id,
+        group_id=group.group_id,
+        sender_id=message.sender_id,
+        sender_name=message.sender_name,
+        text=message.text,
+        has_image=message.image is not None,
+        sent_at=message.sent_at,
+        is_from_bot=False,
+        gets_reply=gets_reply,
+        status=MessageStatus.WAITING,
+        label=None,
+        needs_person=False,
+        reply_to_message_id=message.reply_to_message_id,
+        delivery_status=None,
     )
 
 
@@ -93,6 +128,7 @@ class FakeStore:
         self.interrupted_count = 0
         self.failed_deliveries: list[FailedDelivery] = []
         self.messages: list[StoredMessage] = []
+        self.images: dict[str, bytes] = {}
         self.outcomes: dict[str, MessageOutcome] = {}
         self.failed_attempts = 0
 
@@ -106,27 +142,25 @@ class FakeStore:
     async def save_message(
         self, group: Group, message: IncomingMessage, gets_reply: bool
     ) -> StoredMessage:
-        stored = StoredMessage(
-            message_id=f"msg_{message.channel_message_id}",
-            tenant_id=group.tenant_id,
-            group_id=group.group_id,
-            sender_id=message.sender_id,
-            sender_name=message.sender_name,
-            text=message.text,
-            sent_at=message.sent_at,
-            is_from_bot=False,
-            gets_reply=gets_reply,
-            status=MessageStatus.WAITING,
-            label=None,
-            needs_person=False,
-            reply_to_message_id=None,
-            delivery_status=None,
-        )
+        stored = stored_message(message=message, group=group, gets_reply=gets_reply)
         self.messages.append(stored)
+        if message.image is not None:
+            self.images[stored.message_id] = message.image
         return stored
 
     async def list_messages(self, group: Group, limit: int) -> list[StoredMessage]:
         return self.messages[-limit:]
+
+    async def find_message(
+        self, tenant_id: str, group_id: str, message_id: str
+    ) -> StoredMessage | None:
+        key = (tenant_id, group_id, message_id)
+        return next(
+            (m for m in self.messages if (m.tenant_id, m.group_id, m.message_id) == key), None
+        )
+
+    async def find_image(self, tenant_id: str, group_id: str, message_id: str) -> bytes | None:
+        return self.images.get(message_id)
 
     async def next_waiting_message(self) -> StoredMessage | None:
         waiting = [message for message in self.messages if message.message_id not in self.outcomes]

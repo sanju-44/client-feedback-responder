@@ -12,8 +12,8 @@ from group_support_bot.app.wiring import get_language_model
 from group_support_bot.modules.triage.api import sort_message
 
 
-async def label_of(text: str) -> str:
-    return await sort_message(text, get_language_model())
+async def label_of(_: str, thread_text: str) -> str:
+    return await sort_message(thread_text, get_language_model())
 
 
 if __name__ == "__main__":

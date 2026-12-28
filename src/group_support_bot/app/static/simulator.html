@@ -5,35 +5,68 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Simulated group</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eceae5,#191816);--card:light-dark(#fff,#262421);--ink:light-dark(#1c1a17,#f0ede7);--soft:light-dark(#66605a,#aaa399);--line:light-dark(#d6d1c8,#403c36);--bot:light-dark(#dff0e4,#1f3a2a);--accent:#1c6b45}
+:root{color-scheme:light dark;--bg:light-dark(#eceae5,#191816);--card:light-dark(#fff,#262421);--own:light-dark(#d9f2df,#1d4030);--ink:light-dark(#1c1a17,#f0ede7);--soft:light-dark(#66605a,#aaa399);--line:light-dark(#d6d1c8,#403c36);--shade:light-dark(#0000000d,#ffffff14);--accent:light-dark(#1c6b45,#5fc192);--side:max(16px,calc(50vw - 380px))}
 *{box-sizing:border-box}
-body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-header,form{background:var(--card);padding:12px max(16px,calc(50vw - 380px))}
-header{border-bottom:1px solid var(--line)}h1{font-size:18px;margin:0}header p{margin:2px 0 0;color:var(--soft);font-size:14px}
-#messages{flex:1;overflow-y:auto;padding:16px max(16px,calc(50vw - 380px));display:flex;flex-direction:column;gap:10px}
-article{background:var(--card);border-radius:10px;padding:9px 13px;max-width:82%;align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}
-article.bot{background:var(--bot);align-self:flex-end}
-.who{font-weight:600;font-size:14px}.quote{border-left:3px solid var(--accent);padding-left:8px;color:var(--soft);font-size:14px;margin:4px 0}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:13px}.tags span{border:1px solid var(--line);border-radius:99px;padding:1px 9px;color:var(--soft)}
-.tags .issue{background:#b3361e;border-color:#b3361e;color:#fff}.tags .suggestion{background:#1f5f99;border-color:#1f5f99;color:#fff}
-form{border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr auto;gap:8px}
-select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
-textarea{resize:none;height:44px}button{background:var(--accent);border-color:var(--accent);color:#fff;cursor:pointer}
-form[hidden]{display:none}
-#problem{grid-column:1/-1;color:#c8371e;font-size:14px;margin:0}#problem:empty{display:none}
+[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-@media(max-width:560px){form{grid-template-columns:1fr auto}select{grid-column:1/-1}}
+header,form{background:var(--card);padding:10px var(--side)}
+header{border-bottom:1px solid var(--line)}h1{font-size:18px;margin:0}header p{margin:2px 0 0;color:var(--soft);font-size:14px}
+
+#messages{flex:1;overflow-y:auto;padding:16px var(--side);display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:6px}
+.row.own{flex-direction:row-reverse}
+article{background:var(--card);border-radius:12px;padding:7px 10px;max-width:min(78%,480px);min-width:96px;overflow-wrap:anywhere;transition:box-shadow .3s}
+.own article{background:var(--own)}
+.found article{box-shadow:0 0 0 3px var(--accent)}
+.who{font-weight:600;font-size:14px;color:var(--accent)}
+.text{white-space:pre-wrap}
+.photo{display:block;padding:0;border:0;border-radius:8px;overflow:hidden;margin:4px 0;background:var(--shade)}
+.photo img{display:block;width:260px;max-width:100%;height:200px;object-fit:cover}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:5px;margin-top:3px;font-size:12px;color:var(--soft)}
+.foot span{border:1px solid var(--line);border-radius:99px;padding:0 8px}
+.foot .issue{background:#b3361e;border-color:#b3361e;color:#fff}.foot .suggestion{background:#1f5f99;border-color:#1f5f99;color:#fff}
+.quote{display:block;width:100%;text-align:left;background:var(--shade);border:0;border-left:4px solid var(--accent);border-radius:6px;padding:4px 8px;margin:3px 0;font-size:14px;color:var(--soft)}
+.quote b{display:block;color:var(--accent)}
+.quote span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.answer{border:0;background:none;color:var(--soft);border-radius:99px;padding:4px 10px;font-size:14px;opacity:0}
+.row:hover .answer,.answer:focus-visible{opacity:1}
+.answer:hover{background:var(--shade)}
+@media(hover:none){.answer{opacity:.75}}
+
+form{border-top:1px solid var(--line);display:grid;grid-template-columns:auto auto 1fr auto;gap:8px}
+form.dropping{outline:3px dashed var(--accent);outline-offset:-6px}
+select,textarea,form>button{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+textarea{resize:none;height:44px}
+#send{background:#1c6b45;border-color:#1c6b45;color:#fff}
+.draft{grid-column:1/-1;display:flex;align-items:center;gap:10px}
+.draft .quote{flex:1;margin:0}
+.draft img{height:72px;max-width:140px;object-fit:cover;border-radius:8px}
+.draft p{flex:1;margin:0;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+.draft button{border:0;background:none;color:var(--soft);border-radius:8px;padding:6px 10px}
+#problem{grid-column:1/-1;color:light-dark(#b3361e,#ff8f78);font-size:14px;margin:0}#problem:empty{display:none}
+dialog{border:0;padding:0;background:none;max-width:96vw;max-height:96dvh}
+dialog::backdrop{background:#000c}
+dialog img{display:block;max-width:96vw;max-height:96dvh;border-radius:8px}
+@media(max-width:760px){form{grid-template-columns:auto 1fr auto}select{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <header><h1 id="name">Simulated group</h1><p id="about">Made-up messages only. The bot replies to issues from the people marked “gets replies”.</p></header>
 <main id="messages" aria-live="polite"></main>
 <form id="form">
+<div class="draft" id="quoteDraft" hidden><div class="quote"><b id="quoteName"></b><span id="quoteText"></span></div><button type="button" id="dropQuote">Cancel reply</button></div>
+<div class="draft" id="imageDraft" hidden><img id="imagePreview" alt=""><p id="imageName"></p><button type="button" id="dropImage">Remove image</button></div>
 <select id="sender" aria-label="Write as"></select>
-<textarea id="text" aria-label="Message" placeholder="Write a message, then press Enter" required></textarea>
-<button>Send</button>
+<button type="button" id="attach">Photo</button>
+<textarea id="text" aria-label="Message" placeholder="Write a message, then press Enter"></textarea>
+<button id="send">Send</button>
+<input type="file" id="file" accept="image/jpeg,image/png" hidden>
 <p id="problem" role="alert"></p>
 </form>
+<dialog id="viewer" aria-label="Image"><img id="viewerImage" alt=""></dialog>
 <script>
 const groupId = new URLSearchParams(location.search).get('group') ?? 'grp_demo';
 const groupUrl = `/v1/groups/${encodeURIComponent(groupId)}`;
@@ -41,71 +74,183 @@ const $ = id => document.getElementById(id);
 const add = (parent, tag, text, className) => {
   const element = document.createElement(tag);
   element.textContent = text; element.className = className ?? '';
+  if (tag === 'button') element.type = 'button';
   parent.append(element);
   return element;
 };
 const REASONS = {
   UNKNOWN_GROUP: 'This group does not exist yet. Run “make demo”, then reload the page.',
-  EMPTY_MESSAGE: 'The message is empty.',
+  EMPTY_MESSAGE: 'Write a message or add a photo.',
   MESSAGE_TOO_LONG: 'The message is too long.',
+  UNKNOWN_QUOTED_MESSAGE: 'The message you are replying to is not in this group.',
+  IMAGE_TOO_LARGE: 'The photo is too large. The limit is 5 MB.',
+  IMAGE_TYPE_UNSUPPORTED: 'Only JPEG and PNG photos can be sent.',
   DEPENDENCY_UNAVAILABLE: 'The database does not answer. Is the stack running?',
 };
+const clock = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit'});
+const summary = message => message.text || 'Photo';
+
+let isSimulated = true;
+let messages = [];
+let shown = '';
+let quoted = null;
+let image = null;  // {name, url}, where url is a data: address
+
 async function call(url, options) {
   const response = await fetch(url, options);
   const body = await response.json();
   if (!response.ok) throw new Error(REASONS[body.reason_code] ?? `Error ${response.status}`);
   return body;
 }
-let shown = '';
-function show(messages) {
-  const state = JSON.stringify(messages);
+
+// ---------- the chat ----------
+function addQuote(card, message) {
+  const answered = messages.find(m => m.message_id === message.reply_to_message_id);
+  const quote = add(card, 'button', '', 'quote');
+  add(quote, 'b', answered?.sender_name ?? 'Earlier message');
+  add(quote, 'span', answered ? summary(answered) : 'Too old to show here');
+  quote.disabled = !answered;
+  quote.addEventListener('click', () => goTo(answered.message_id));
+}
+function addPhoto(card, message) {
+  const button = add(card, 'button', '', 'photo');
+  const photo = add(button, 'img', '');
+  photo.src = `${groupUrl}/messages/${encodeURIComponent(message.message_id)}/image`;
+  photo.alt = `Photo from ${message.sender_name}. Open it`;
+  button.addEventListener('click', () => {
+    $('viewerImage').src = photo.src;
+    $('viewerImage').alt = `Photo from ${message.sender_name}`;
+    $('viewer').showModal();
+  });
+}
+function addFoot(card, message) {
+  const foot = add(card, 'div', '', 'foot');
+  if (message.is_from_bot) {
+    const note = {waiting: 'sending…', sending: 'sending…', failed: 'may not have arrived'}[message.delivery_status];
+    if (note) add(foot, 'span', note, message.delivery_status === 'failed' ? 'issue' : '');
+  } else {
+    if (message.status === 'waiting') add(foot, 'span', 'sorting…');
+    else add(foot, 'span', message.label ?? 'not sorted', message.label ?? '');
+    if (message.needs_person) add(foot, 'span', 'needs a person');
+  }
+  add(foot, 'time', clock.format(new Date(message.sent_at)));
+}
+function show() {
+  const state = JSON.stringify([messages, $('sender').value, isSimulated]);
   if (state === shown) return;
   shown = state;
   const box = $('messages');
   const isAtEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  const textById = new Map(messages.map(m => [m.message_id, m.text]));
   box.replaceChildren();
   for (const message of messages) {
-    const card = add(box, 'article', '', message.is_from_bot ? 'bot' : '');
-    add(card, 'div', message.sender_name, 'who');
-    if (message.reply_to_message_id) add(card, 'div', textById.get(message.reply_to_message_id) ?? '', 'quote');
-    add(card, 'div', message.text);
-    if (message.is_from_bot) {
-      const note = {waiting: 'sending…', sending: 'sending…', failed: 'may not have arrived'}[message.delivery_status];
-      if (note) add(add(card, 'div', '', 'tags'), 'span', note, message.delivery_status === 'failed' ? 'issue' : '');
-      continue;
-    }
-    const tags = add(card, 'div', '', 'tags');
-    if (message.status === 'waiting') add(tags, 'span', 'sorting…');
-    else add(tags, 'span', message.label ?? 'not sorted', message.label ?? '');
-    if (message.needs_person) add(tags, 'span', 'needs a person');
+    // Your own messages are on the right. In a real chat, that is the bot's side.
+    const isOwn = isSimulated ? message.sender_id === $('sender').value : message.is_from_bot;
+    const row = add(box, 'div', '', isOwn ? 'row own' : 'row');
+    row.dataset.id = message.message_id;
+    const card = add(row, 'article', '');
+    if (!isOwn) add(card, 'div', message.sender_name, 'who');
+    if (message.reply_to_message_id) addQuote(card, message);
+    if (message.has_image) addPhoto(card, message);
+    if (message.text) add(card, 'div', message.text, 'text');
+    addFoot(card, message);
+    if (!isSimulated) continue;
+    const answer = add(row, 'button', 'Reply', 'answer');
+    answer.setAttribute('aria-label', `Reply to ${message.sender_name}: ${summary(message).slice(0, 60)}`);
+    answer.addEventListener('click', () => setQuote(message));
+    card.addEventListener('dblclick', () => setQuote(message));
   }
   if (isAtEnd) box.scrollTop = box.scrollHeight;
 }
-async function refresh() {
-  try { show((await call(`${groupUrl}/messages`)).messages); $('problem').textContent = ''; }
-  catch (error) { $('problem').textContent = error.message; }
+function goTo(messageId) {
+  const row = document.querySelector(`[data-id="${CSS.escape(messageId)}"]`);
+  row.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  row.classList.add('found');
+  setTimeout(() => row.classList.remove('found'), 1600);
 }
+async function refresh() {
+  messages = (await call(`${groupUrl}/messages`)).messages;
+  show();
+}
+
+// ---------- the message being written ----------
+function setQuote(message) {
+  quoted = message;
+  $('quoteDraft').hidden = !message;
+  $('quoteName').textContent = message?.sender_name ?? '';
+  $('quoteText').textContent = message ? summary(message) : '';
+  $('text').focus();
+}
+function setImage(newImage) {
+  image = newImage;
+  $('imageDraft').hidden = !image;
+  $('imagePreview').src = image?.url ?? '';
+  $('imageName').textContent = image?.name ?? '';
+  $('file').value = '';
+  $('text').placeholder = image ? 'Add a caption, or just send' : 'Write a message, then press Enter';
+  $('text').focus();
+}
+function takeFile(file) {
+  if (!file) return;
+  $('problem').textContent = '';
+  if (!$('file').accept.split(',').includes(file.type)) {
+    $('problem').textContent = REASONS.IMAGE_TYPE_UNSUPPORTED;
+    return;
+  }
+  const reader = new FileReader();
+  reader.addEventListener('load', () => setImage({name: file.name, url: reader.result}));
+  reader.addEventListener('error', () => { $('problem').textContent = 'This photo cannot be read.'; });
+  reader.readAsDataURL(file);
+}
+$('attach').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', () => takeFile($('file').files[0]));
+$('dropQuote').addEventListener('click', () => setQuote(null));
+$('dropImage').addEventListener('click', () => setImage(null));
+$('text').addEventListener('paste', event => {
+  const file = [...event.clipboardData.files].find(f => f.type.startsWith('image/'));
+  if (file) { event.preventDefault(); takeFile(file); }
+});
+for (const name of ['dragover', 'dragleave', 'drop']) document.addEventListener(name, event => {
+  if (!isSimulated) return;
+  event.preventDefault();
+  $('form').classList.toggle('dropping', name === 'dragover');
+  if (name === 'drop') takeFile(event.dataTransfer.files[0]);
+});
 $('form').addEventListener('submit', async event => {
   event.preventDefault();
   const option = $('sender').selectedOptions[0];
+  $('problem').textContent = '';
+  $('send').disabled = true;
   try {
     await call(`${groupUrl}/messages`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({message_id: crypto.randomUUID(), sender_id: option.value, sender_name: option.dataset.name, text: $('text').value, sent_at: new Date().toISOString()}),
+      body: JSON.stringify({
+        message_id: crypto.randomUUID(), sender_id: option.value, sender_name: option.dataset.name,
+        text: $('text').value, sent_at: new Date().toISOString(),
+        reply_to_message_id: quoted?.message_id, image: image?.url.split(',')[1],
+      }),
     });
     $('text').value = '';
+    setQuote(null); setImage(null);
     await refresh();
     $('messages').scrollTop = $('messages').scrollHeight;
   } catch (error) { $('problem').textContent = error.message; }
+  finally { $('send').disabled = false; }
 });
 $('text').addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('form').requestSubmit(); }
+  if (event.isComposing) return;
+  if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!$('send').disabled) $('form').requestSubmit(); }
+  if (event.key === 'Escape') { setQuote(null); setImage(null); }
 });
-call(groupUrl).then(group => {
+$('sender').addEventListener('change', show);
+$('viewer').addEventListener('click', () => $('viewer').close());
+
+// ---------- start ----------
+async function start() {
+  const group = await call(groupUrl);
   $('name').textContent = group.name;
-  if (group.channel !== 'simulator') {
+  isSimulated = group.channel === 'simulator';
+  if (!isSimulated) {
     $('form').hidden = true;
     $('about').textContent = 'Real messages, shown on this laptop only. Write to the bot in WhatsApp.';
   }
@@ -114,9 +259,20 @@ call(groupUrl).then(group => {
     const option = add($('sender'), 'option', person.gets_reply ? `${person.name} (gets replies)` : person.name);
     option.value = person.member_id; option.dataset.name = person.name;
   }
-}).catch(error => { $('problem').textContent = error.message; });
-refresh();
-setInterval(refresh, 2000);
+  await refresh();
+  $('messages').scrollTop = $('messages').scrollHeight;
+}
+let refreshProblem = '';
+async function keepFresh() {
+  try {
+    await refresh();
+    // Only this function's own message is cleared: a refused photo stays explained.
+    if ($('problem').textContent === refreshProblem) $('problem').textContent = '';
+    refreshProblem = '';
+  } catch (error) { $('problem').textContent = refreshProblem = error.message; }
+}
+start().catch(error => { $('problem').textContent = refreshProblem = error.message; });
+setInterval(keepFresh, 2000);
 </script>
 </body>
 </html>

@@ -1,9 +1,11 @@
+import base64
+
 import pytest
 from fastapi.testclient import TestClient
 
 from group_support_bot.app.main import create_app
 from group_support_bot.app.wiring import get_message_store
-from tests.unit.fakes import FakeStore
+from tests.unit.fakes import PNG_IMAGE, FakeStore
 
 MESSAGE = {
     "message_id": "m1",
@@ -33,12 +35,25 @@ def test_sent_message_is_accepted_and_listed_as_waiting(client: TestClient) -> N
     assert "tenant_id" not in listed
 
 
+def test_reply_is_listed_with_the_message_it_answers(client: TestClient) -> None:
+    client.post("/v1/groups/grp_test/messages", json=MESSAGE)
+    reply = MESSAGE | {"message_id": "m2", "reply_to_message_id": "msg_m1"}
+
+    assert client.post("/v1/groups/grp_test/messages", json=reply).status_code == 202
+
+    first, second = client.get("/v1/groups/grp_test/messages").json()["messages"]
+    assert first["reply_to_message_id"] is None
+    assert second["reply_to_message_id"] == "msg_m1"
+
+
 @pytest.mark.parametrize(
     ("group_id", "changes", "reason_code"),
     [
         ("grp_unknown", {}, "UNKNOWN_GROUP"),
         ("grp_test", {"text": "  "}, "EMPTY_MESSAGE"),
         ("grp_test", {"text": "x" * 4097}, "MESSAGE_TOO_LONG"),
+        ("grp_test", {"reply_to_message_id": "msg_unknown"}, "UNKNOWN_QUOTED_MESSAGE"),
+        ("grp_test", {"image": "bm90IGFuIGltYWdl"}, "IMAGE_TYPE_UNSUPPORTED"),
     ],
 )
 def test_bad_message_is_a_422_with_its_reason(
@@ -72,3 +87,26 @@ def test_simulator_page_exists_only_locally(
     monkeypatch.setenv("SUPPORT_ENVIRONMENT", environment)
 
     assert client.get("/simulator").status_code == expected
+
+
+def test_sent_image_is_listed_and_shown_as_an_image(client: TestClient) -> None:
+    message = {name: value for name, value in MESSAGE.items() if name != "text"}
+    sent = client.post(
+        "/v1/groups/grp_test/messages",
+        json=message | {"image": base64.b64encode(PNG_IMAGE).decode()},
+    )
+
+    assert sent.status_code == 202
+    (listed,) = client.get("/v1/groups/grp_test/messages").json()["messages"]
+    assert (listed["text"], listed["has_image"]) == ("", True)
+    image = client.get("/v1/groups/grp_test/messages/msg_m1/image")
+    assert image.content == PNG_IMAGE
+    assert image.headers["Content-Type"] == "image/png"
+    assert image.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_unknown_image_is_a_422_with_its_reason(client: TestClient) -> None:
+    response = client.get("/v1/groups/grp_test/messages/msg_unknown/image")
+
+    assert response.status_code == 422
+    assert response.json()["reason_code"] == "UNKNOWN_IMAGE"

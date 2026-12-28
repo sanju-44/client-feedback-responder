@@ -30,6 +30,9 @@ Every setting of the service, as one table. Each environment's configuration is 
 | `SUPPORT_READINESS_TIMEOUT_SECONDS` | number above 0 | `2` | Tuning | Longest `/readyz` waits for the model server and for the MCP server |
 | `SUPPORT_MESSAGE_MAX_CHARACTERS` | whole number above 0 | `4096` | Tuning | Longest message accepted |
 | `SUPPORT_MESSAGE_PAGE_SIZE` | whole number above 0 | `100` | Tuning | How many of the newest messages a group's list shows |
+| `SUPPORT_IMAGE_MAX_BYTES` | whole number above 0 | `5242880` | Tuning | Largest image accepted, 5 MB as in WhatsApp |
+| `SUPPORT_THREAD_MAX_MESSAGES` | whole number above 0 | `5` | Tuning | How many of the messages that a message answers are shown to the model |
+| `SUPPORT_THREAD_MESSAGE_MAX_CHARACTERS` | whole number above 0 | `500` | Tuning | How much of each of them is shown. More needs more of `SUPPORT_MODEL_CONTEXT_TOKENS` |
 | `SUPPORT_REPEATED_SOLUTION_DAYS` | whole number above 0 | `7` | Tuning | A person who reports the same known issue again within this time gets a person, not the same solution |
 | `SUPPORT_SORTING_MAX_ATTEMPTS` | whole number above 0 | `3` | Tuning | Failed attempts at sorting a message or sending a reply before a person is told |
 | `SUPPORT_SORTING_RETRY_SECONDS` | number above 0 | `10` | Tuning | Wait after a failed attempt |

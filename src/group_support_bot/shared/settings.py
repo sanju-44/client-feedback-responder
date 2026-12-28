@@ -79,6 +79,11 @@ class Settings(BaseSettings):
 
     message_max_characters: PositiveInt = 4096
     message_page_size: PositiveInt = 100
+    image_max_bytes: PositiveInt = 5_242_880  # 5 MB, as in WhatsApp
+
+    # What the model sees of the messages that a reply answers.
+    thread_max_messages: PositiveInt = 5
+    thread_message_max_characters: PositiveInt = 500
 
     # A person who reports the same known issue again within this time gets a person, not the same
     # solution once more.

@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 
 from group_support_bot.app.schemas import (
     GroupResponse,
@@ -16,6 +16,12 @@ from group_support_bot.modules.intake import api as intake
 from group_support_bot.shared.contracts import ChannelName, IncomingMessage
 from group_support_bot.shared.ports import MessageStore
 from group_support_bot.shared.settings import Settings, get_settings
+
+# `nosniff`: the browser shows the file as the image it is, and never guesses another type.
+_IMAGE_HEADERS = {
+    "Cache-Control": "private, max-age=86400, immutable",
+    "X-Content-Type-Options": "nosniff",
+}
 
 router = APIRouter(prefix="/v1/groups", tags=["groups"])
 
@@ -40,9 +46,14 @@ async def send_message(
     message = await intake.accept_message(
         ChannelName.SIMULATOR,
         group_id,
-        IncomingMessage(channel_message_id=request.message_id, **request.model_dump()),
+        IncomingMessage(
+            channel_message_id=request.message_id,
+            image=request.image,  # model_dump would turn it into Base64 again
+            **request.model_dump(exclude={"image"}),
+        ),
         store,
         settings.message_max_characters,
+        settings.image_max_bytes,
     )
     return SavedMessageResponse(message_id=message.message_id, status=message.status)
 
@@ -58,3 +69,10 @@ async def list_messages(
             MessageResponse.model_validate(message, from_attributes=True) for message in messages
         ]
     )
+
+
+@router.get("/{group_id}/messages/{message_id}/image", response_class=Response)
+async def read_image(group_id: str, message_id: str, store: Store) -> Response:
+    """The image of a message. It never changes, so the browser may keep it."""
+    image = await intake.get_image(group_id, message_id, store)
+    return Response(image.content, media_type=image.image_type, headers=_IMAGE_HEADERS)

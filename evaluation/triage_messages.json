@@ -70,5 +70,19 @@
   {"text": "I have shared the login details with Daniel by phone", "expected": "other"},
   {"text": "The monthly report is ready, please have a look", "expected": "other"},
   {"text": "Lunch at 1?", "expected": "other"},
-  {"text": "All orders of today are delivered", "expected": "other"}
+  {"text": "All orders of today are delivered", "expected": "other"},
+  {"earlier": [{"sender_name": "Asha", "text": "Excel export gives me an empty file"}, {"sender_name": "Support bot", "text": "Thanks for reporting this, Asha. This looks like a known issue.\n\nPlease choose a date range before exporting. Without one, the file is empty.\n\nIf this does not help, please tell us, and a person from our team will look at it."}], "text": "Still not working", "expected": "issue"},
+  {"earlier": [{"sender_name": "Daniel", "text": "The login page shows error 500"}, {"sender_name": "Support bot", "text": "Thanks for reporting this, Daniel. This looks like a known issue.\n\nPlease clear the browser's cookies for our site and sign in again. The error comes from an old session.\n\nIf this does not help, please tell us, and a person from our team will look at it."}], "text": "I did that, same thing", "expected": "issue"},
+  {"earlier": [{"sender_name": "Asha", "text": "The OTP is not coming"}], "text": "Same here since morning", "expected": "issue"},
+  {"earlier": [{"sender_name": "Meera", "text": "The new report page is live, please try it"}], "text": "It stays blank for me", "expected": "issue"},
+  {"earlier": [{"sender_name": "Asha", "text": "Excel export gives me an empty file"}, {"sender_name": "Support bot", "text": "Thanks for reporting this, Asha. This looks like a known issue.\n\nPlease choose a date range before exporting. Without one, the file is empty.\n\nIf this does not help, please tell us, and a person from our team will look at it."}], "text": "Thanks, that worked", "expected": "other"},
+  {"earlier": [{"sender_name": "Daniel", "text": "The login page shows error 500"}], "text": "Ok, I will check it today", "expected": "other"},
+  {"earlier": [{"sender_name": "Meera", "text": "Can we meet tomorrow at 11?"}], "text": "Yes, works for me", "expected": "other"},
+  {"earlier": [{"sender_name": "Meera", "text": "The dark mode is ready"}], "text": "Nice! It would be great to have it follow the phone's setting", "expected": "suggestion"},
+  {"earlier": [{"sender_name": "Daniel", "text": "Customers get every SMS two times"}, {"sender_name": "Support bot", "text": "Thanks for reporting this, Daniel. This looks like a known issue.\n\nPlease open Settings, Notifications, and keep only one of \"SMS\" and \"SMS and email\" switched on.\n\nIf this does not help, please tell us, and a person from our team will look at it."}], "text": "Tried it, no change", "expected": "issue"},
+  {"earlier": [{"sender_name": "Asha", "text": "The app closes when I add a photo"}], "text": "Me too, on an older phone", "expected": "issue"},
+  {"earlier": [{"sender_name": "Daniel", "text": "Monthly report has last month's numbers"}, {"sender_name": "Support bot", "text": "Thanks for reporting this, Daniel. This looks like a known issue.\n\nPlease choose \"Refresh\" at the top of the report. It keeps the last numbers until you do.\n\nIf this does not help, please tell us, and a person from our team will look at it."}], "text": "Perfect, solved", "expected": "other"},
+  {"earlier": [{"sender_name": "Asha", "text": "The app closes when I add a photo"}], "text": "We are on it, will update you by evening", "expected": "other"},
+  {"earlier": [{"sender_name": "Meera", "text": "Release is planned for Friday"}], "text": "Could we also get a reminder a day before?", "expected": "suggestion"},
+  {"earlier": [{"sender_name": "Meera", "text": "Invoices are now sent by email"}], "text": "I did not receive mine", "expected": "issue"}
 ]

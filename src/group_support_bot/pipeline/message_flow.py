@@ -4,6 +4,7 @@ from enum import StrEnum
 
 import structlog
 
+from group_support_bot.domain.thread_rules import text_in_thread
 from group_support_bot.modules.intake import api as intake
 from group_support_bot.modules.lookup import api as lookup
 from group_support_bot.modules.reply import api as reply
@@ -34,14 +35,19 @@ async def process_next_message(
     message = await store.next_waiting_message()
     if message is None:
         return FlowResult.NOTHING_WAITING
+    if not message.text:  # an image alone: the model reads text only, so a person has to look
+        await _finish(message, MessageOutcome(label=None, needs_person=True), store)
+        return FlowResult.FINISHED
+    earlier = await intake.list_earlier_messages(message, store, settings.thread_max_messages)
+    thread_text = text_in_thread(message.text, earlier, settings.thread_message_max_characters)
     try:
-        label = await triage.sort_message(message.text, model)
+        label = await triage.sort_message(thread_text, model)
     except RetryableError as error:
         await _record_failure(message, error, store, settings.sorting_max_attempts)
         return FlowResult.FAILED
     outcome = MessageOutcome(label=label, needs_person=False)
     if reply.is_reply_due(message, label):
-        known_issue = await _find_new_solution(message, store, model, source, settings)
+        known_issue = await _find_new_solution(message, thread_text, store, model, source, settings)
         outcome = MessageOutcome(
             label=label,
             needs_person=known_issue is None,
@@ -49,19 +55,24 @@ async def process_next_message(
             reply_delivery=await _first_delivery_status(message, store),
             known_issue_id=None if known_issue is None else known_issue.known_issue_id,
         )
+    await _finish(message, outcome, store)
+    return FlowResult.FINISHED
+
+
+async def _finish(message: StoredMessage, outcome: MessageOutcome, store: MessageStore) -> None:
     await store.save_outcome(message, outcome)
     structlog.get_logger().info(
         LogEvent.MESSAGE_SORTED,
         message_id=message.message_id,
-        label=label,
+        label=outcome.label,
         has_reply=outcome.reply_text is not None,
         known_issue_id=outcome.known_issue_id,
     )
-    return FlowResult.FINISHED
 
 
 async def _find_new_solution(
     message: StoredMessage,
+    thread_text: str,
     store: MessageStore,
     model: LanguageModel,
     source: KnownIssueSource,
@@ -72,7 +83,9 @@ async def _find_new_solution(
     """
     logger = structlog.get_logger()
     try:
-        known_issue = await lookup.find_known_issue(message.tenant_id, message.text, source, model)
+        known_issue = await lookup.find_known_issue(
+            message.tenant_id, message.text, thread_text, source, model
+        )
     except RetryableError as error:
         logger.warning(
             LogEvent.LOOKUP_FAILED, message_id=message.message_id, reason_code=error.reason

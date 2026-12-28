@@ -22,7 +22,12 @@ async def test_worker_goes_straight_on_after_a_message_and_rests_when_none_waits
     settings = get_settings()
     store = FakeStore()
     await intake.accept_message(
-        ChannelName.SIMULATOR, "grp_test", incoming_message(), store, max_characters=100
+        ChannelName.SIMULATOR,
+        "grp_test",
+        incoming_message(),
+        store,
+        max_characters=100,
+        max_image_bytes=100,
     )
 
     assert await work_once(store, FakeModel("other"), FakeSource(), None, settings) == 0
@@ -36,7 +41,12 @@ async def test_worker_waits_longer_after_a_failed_attempt() -> None:
     settings = get_settings()
     store = FakeStore()
     await intake.accept_message(
-        ChannelName.SIMULATOR, "grp_test", incoming_message(), store, max_characters=100
+        ChannelName.SIMULATOR,
+        "grp_test",
+        incoming_message(),
+        store,
+        max_characters=100,
+        max_image_bytes=100,
     )
     model = FakeModel(RetryableError(ReasonCode.DEPENDENCY_UNAVAILABLE))
 

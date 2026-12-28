@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from group_support_bot.adapters.db.models import (
     GroupMemberRow,
     GroupRow,
+    MessageImageRow,
     MessageRow,
     TenantRow,
 )
@@ -109,7 +110,7 @@ class MessageRepository:
     ) -> StoredMessage:
         """Saves a message once. A repeat returns the message saved the first time."""
         async with open_transaction(self._engine) as session:
-            await session.execute(
+            new_message_id = await session.scalar(
                 insert(MessageRow)
                 .values(
                     message_id=_new_message_id(),
@@ -118,10 +119,18 @@ class MessageRepository:
                     is_from_bot=False,
                     gets_reply=gets_reply,
                     status=MessageStatus.WAITING,
-                    **message.model_dump(),
+                    has_image=message.image is not None,
+                    **message.model_dump(exclude={"image"}),
                 )
                 .on_conflict_do_nothing(index_elements=["group_id", "channel_message_id"])
+                .returning(MessageRow.message_id)
             )
+            if new_message_id is not None and message.image is not None:
+                session.add(
+                    MessageImageRow(
+                        message_id=new_message_id, tenant_id=group.tenant_id, content=message.image
+                    )
+                )
             saved = await session.scalars(
                 select(MessageRow).where(
                     MessageRow.tenant_id == group.tenant_id,
@@ -142,6 +151,31 @@ class MessageRepository:
                 .limit(limit)
             )
             return [_to_contract(row) for row in reversed(newest_first.all())]
+
+    async def find_message(
+        self, tenant_id: str, group_id: str, message_id: str
+    ) -> StoredMessage | None:
+        async with open_transaction(self._engine) as session:
+            row = await session.scalar(
+                select(MessageRow).where(
+                    MessageRow.tenant_id == tenant_id,
+                    MessageRow.group_id == group_id,
+                    MessageRow.message_id == message_id,
+                )
+            )
+            return None if row is None else _to_contract(row)
+
+    async def find_image(self, tenant_id: str, group_id: str, message_id: str) -> bytes | None:
+        async with open_transaction(self._engine) as session:
+            return await session.scalar(
+                select(MessageImageRow.content)
+                .join(MessageRow, MessageRow.message_id == MessageImageRow.message_id)
+                .where(
+                    MessageImageRow.tenant_id == tenant_id,
+                    MessageRow.group_id == group_id,
+                    MessageImageRow.message_id == message_id,
+                )
+            )
 
     async def next_waiting_message(self) -> StoredMessage | None:
         async with open_transaction(self._engine) as session:
@@ -331,6 +365,7 @@ def _to_contract(row: MessageRow) -> StoredMessage:
         sender_id=row.sender_id,
         sender_name=row.sender_name,
         text=row.text,
+        has_image=row.has_image,
         sent_at=row.sent_at,
         is_from_bot=row.is_from_bot,
         gets_reply=row.gets_reply,

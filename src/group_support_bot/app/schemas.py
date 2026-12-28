@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, StringConstraints
+from pydantic import AwareDatetime, Base64Bytes, BaseModel, Field, StringConstraints
 
 from group_support_bot.shared.contracts import (
     ChannelName,
@@ -33,13 +33,18 @@ class ErrorResponse(BaseModel):
 
 
 class SendMessageRequest(BaseModel):
-    """A message for a group. Sending the same `message_id` again changes nothing."""
+    """A message for a group. Sending the same `message_id` again changes nothing.
+
+    With an image, a JPEG or PNG file in Base64, the text is its caption and may be left out.
+    """
 
     message_id: ShortText
     sender_id: ShortText
     sender_name: ShortText
-    text: str
+    text: str = ""
     sent_at: AwareDatetime
+    reply_to_message_id: ShortText | None = None
+    image: Base64Bytes | None = Field(default=None, repr=False)
 
 
 class SavedMessageResponse(BaseModel):
@@ -61,12 +66,15 @@ class GroupResponse(BaseModel):
 
 
 class MessageResponse(BaseModel):
-    """`label` is empty while a message waits, for the bot's replies, and when sorting failed."""
+    """`label` is empty while a message waits, for the bot's replies, when sorting failed, and for
+    an image without a caption.
+    """
 
     message_id: str
     sender_id: str
     sender_name: str
     text: str
+    has_image: bool
     sent_at: AwareDatetime
     is_from_bot: bool
     status: MessageStatus

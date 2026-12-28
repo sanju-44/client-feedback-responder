@@ -38,6 +38,13 @@ class DeliveryStatus(StrEnum):
     FAILED = "failed"
 
 
+class ImageType(StrEnum):
+    """The kinds of image a message may have."""
+
+    JPEG = "image/jpeg"
+    PNG = "image/png"
+
+
 class _Contract(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -66,17 +73,26 @@ class Group(_Contract):
 
 
 class IncomingMessage(_Contract):
-    """A message as any chat channel hands it over. Text only for now; images come later."""
+    """A message as any chat channel hands it over. With an image, the text is its caption and may
+    be empty. `reply_to_message_id` is our own ID of the message that this one answers.
+    """
 
     channel_message_id: str
     sender_id: str
     sender_name: str
     text: str
     sent_at: AwareDatetime
+    reply_to_message_id: str | None = None
+    image: bytes | None = None
+
+
+class Image(_Contract):
+    image_type: ImageType
+    content: bytes
 
 
 class StoredMessage(_Contract):
-    """A saved message, the bot's own replies included."""
+    """A saved message, the bot's own replies included. Its image is read on its own."""
 
     message_id: str
     tenant_id: str
@@ -84,6 +100,7 @@ class StoredMessage(_Contract):
     sender_id: str
     sender_name: str
     text: str
+    has_image: bool
     sent_at: AwareDatetime
     is_from_bot: bool
     gets_reply: bool
@@ -103,7 +120,9 @@ class KnownIssue(_Contract):
 
 
 class MessageOutcome(_Contract):
-    """How a message ended. No label means the model could not sort it."""
+    """How a message ended. No label means that nobody could sort it: the model failed, or there
+    was only an image.
+    """
 
     label: MessageLabel | None
     needs_person: bool

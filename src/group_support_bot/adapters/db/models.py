@@ -4,7 +4,7 @@ Pydantic contracts. Tables are added through migrations (see make migration).
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, MetaData, UniqueConstraint, false, func
+from sqlalchemy import DateTime, ForeignKey, Index, MetaData, UniqueConstraint, false, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # The names in docs/coding-standards.md, given by one rule so that nobody has to type them.
@@ -74,7 +74,8 @@ class MessageRow(Base):
     __tablename__ = "messages"
     __table_args__ = (
         UniqueConstraint("group_id", "channel_message_id"),
-        UniqueConstraint("reply_to_message_id"),
+        # The bot answers a message once. People may answer it as often as they like.
+        Index(None, "reply_to_message_id", unique=True, postgresql_where=text("is_from_bot")),
         Index(None, "tenant_id", "group_id", "created_at"),
         Index(None, "status", "created_at"),
         Index(None, "delivery_status", "created_at"),
@@ -87,6 +88,7 @@ class MessageRow(Base):
     sender_id: Mapped[str]
     sender_name: Mapped[str]
     text: Mapped[str]
+    has_image: Mapped[bool] = mapped_column(server_default=false())
     sent_at: Mapped[datetime]
     created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
     is_from_bot: Mapped[bool]
@@ -99,3 +101,13 @@ class MessageRow(Base):
     delivery_status: Mapped[str | None]
     # The known issue whose solution this message got. It may have been removed since.
     known_issue_id: Mapped[str | None]
+
+
+class MessageImageRow(Base):
+    """The image of a message. Apart from the message, so that a list of messages stays small."""
+
+    __tablename__ = "message_images"
+
+    message_id: Mapped[str] = mapped_column(ForeignKey("messages.message_id"), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.tenant_id"))
+    content: Mapped[bytes]

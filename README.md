@@ -35,7 +35,7 @@ The first `make up` downloads several GB of images. With an NVIDIA card, use `ma
 
 ## Try the bot
 
-Open http://localhost:8000/simulator, choose who you are and write a message. The label appears when the model has sorted it.
+Open http://localhost:8000/simulator, choose who you are and write a message. The label appears when the model has sorted it. As in WhatsApp, you can answer a message (its “Reply” button, or a double-click) and send a photo (the “Photo” button, paste, or drag and drop).
 
 Who gets replies is set in `deploy/local/demo-group.json` with `gets_reply`. Change it, then run `make demo` again. Use made-up names only: the file is in git.
 

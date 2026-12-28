@@ -11,7 +11,9 @@ A client and our team share a group chat. People mention problems, ideas and eve
 | Topic | Decision |
 | --- | --- |
 | Who calls it | A chat channel: a simulated group on the laptop, and WhatsApp's official Cloud API for one-to-one chats. A WhatsApp group follows with the Official Business Account. Other channels may follow |
-| What goes in | Text messages from a group. The message format leaves room for images, which come later |
+| What goes in | Messages from a group: text, one JPEG or PNG image with or without a caption, and answers to an earlier message. Images and answers come from the simulated group only so far |
+| Answers to a message | The bot reads such a message together with the ones it answers, up to `SUPPORT_THREAD_MAX_MESSAGES` of them |
+| Images | Saved and shown. The bot does not look at them: it goes by the caption, and an image without one is for a person |
 | What comes out | A reply in the same group, only to an issue, and only when its sender is a listed member with `gets_reply` |
 | Everyone else | Our team, members without `gets_reply` and unknown people: saved and sorted, never answered |
 | Groups | One for now. Others can follow, each with its own member list |
@@ -26,7 +28,7 @@ A client and our team share a group chat. People mention problems, ideas and eve
 | Where it runs | Docker on a laptop. Deployment is open |
 | Sensitive data | Any kind may appear in a message. See "Data, storage and security" |
 
-**Out of scope for now:** a second group, WhatsApp groups, images, voice notes, replies to suggestions, several channels at once, unofficial WhatsApp libraries.
+**Out of scope for now:** a second group, WhatsApp groups, images and answers from WhatsApp, reading what is in an image, several images in one message, voice notes, replies to suggestions, several channels at once, unofficial WhatsApp libraries.
 
 ## Architecture
 
@@ -68,9 +70,9 @@ tests/                      unit, integration, architecture
 
 | # | Module | Takes in | Hands on | What it does | May raise |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `intake` | `IncomingMessage` | `StoredMessage`, waiting | Finds the client from the group, marks whether the sender gets replies, saves a repeated message once | `RequestRejectedError` |
-| 2 | `triage` | The text | `MessageLabel` | Asks the model: issue, suggestion or other | `RetryableError` |
-| 3 | `lookup` | An issue that gets a reply | `KnownIssue`, or none | Gets the client's known issues from the MCP server, and lets the model pick the one that matches | `RetryableError` |
+| 1 | `intake` | `IncomingMessage` | `StoredMessage`, waiting | Finds the client from the group, marks whether the sender gets replies, checks the image and the message it answers, saves a repeated message once | `RequestRejectedError` |
+| 2 | `triage` | The text, with the messages it answers | `MessageLabel` | Asks the model: issue, suggestion or other | `RetryableError` |
+| 3 | `lookup` | An issue that gets a reply | `KnownIssue`, or none | Gets the client's known issues from the MCP server, and lets the model pick the one that matches. A message that answers another is matched together with the messages above it, and then on its own. Its own match wins: "that works now, but the export is empty" is about the export. When the first finds nothing, there is no match | `RetryableError` |
 | 4 | `reply` | The message and the known issue | The reply | The stored solution word for word, or: noted, a person will look | |
 
 How a message ends:
@@ -82,6 +84,7 @@ How a message ends:
 | The same person got that solution in the last `SUPPORT_REPEATED_SOLUTION_DAYS` days | issue | Noted, a person will look | Yes |
 | An issue from anyone else | issue | No | No |
 | A suggestion or anything else | suggestion or other | No | No |
+| An image without a caption, from anyone | None | No | Yes |
 | The model failed `SUPPORT_SORTING_MAX_ATTEMPTS` times | None | No | Yes |
 
 What becomes of a WhatsApp reply:
@@ -106,8 +109,9 @@ What becomes of a WhatsApp reply:
 | `GET /healthz` | The process is alive | `200` |
 | `GET /readyz` | The database and the MCP server answer, and the model is downloaded | `200`, `503` |
 | `GET /v1/groups/{group_id}` | The group and its members | `200`, `422` `UNKNOWN_GROUP` |
-| `POST /v1/groups/{group_id}/messages` | Saves a message; it is sorted afterwards | `202`, `422` `UNKNOWN_GROUP`, `EMPTY_MESSAGE`, `MESSAGE_TOO_LONG` |
+| `POST /v1/groups/{group_id}/messages` | Saves a message; it is sorted afterwards | `202`, `422` `UNKNOWN_GROUP`, `EMPTY_MESSAGE`, `MESSAGE_TOO_LONG`, `UNKNOWN_QUOTED_MESSAGE`, `IMAGE_TOO_LARGE`, `IMAGE_TYPE_UNSUPPORTED` |
 | `GET /v1/groups/{group_id}/messages` | The newest messages with label and replies | `200`, `422` `UNKNOWN_GROUP` |
+| `GET /v1/groups/{group_id}/messages/{message_id}/image` | The image of a message | `200`, `422` `UNKNOWN_GROUP`, `UNKNOWN_IMAGE` |
 | `GET /simulator` | The simulated group chat, on a developer's machine only | `200`, `404` elsewhere |
 
 The webhook is a service of its own, on port 8200. It has no other routes, and is tested in `tests/` instead of Postman, because it is off by default and every call must be signed.
@@ -130,8 +134,9 @@ Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not an
 
 ## Data, storage and security
 
-- Messages, senders, labels and replies are stored in Postgres, in full, with no automatic deletion.
-- Tables: `tenants`, `groups`, `group_members` (who gets replies), `messages` (the bot's replies included) and `known_issues`.
+- Messages, images, senders, labels and replies are stored in Postgres, in full, with no automatic deletion.
+- Tables: `tenants`, `groups`, `group_members` (who gets replies), `messages` (the bot's replies included), `message_images` and `known_issues`.
+- What an image is, is read from its first bytes, never from its name or a claimed type. It is handed out as exactly that type.
 - Never logged: message text, names, phone numbers, model prompts and answers.
 - Every stored row and every lookup is limited to one client. Our code sets the client from the group; the model cannot choose it.
 - A message is input, never an instruction. A member of the group may try to talk the bot into something.
@@ -160,6 +165,7 @@ Open. Migrations run as a separate step when deployed, and at start-up locally.
 - [ ] How is sensitive content found and hidden, given that messages are kept without a time limit? Is keeping them forever allowed for every client?
 - [ ] Which reply time is acceptable? The model's speed on a processor has not been measured.
 - [ ] Which languages do people write in, and should the bot answer in the same one?
-- [ ] What should happen with images and voice notes until the bot can read them? For now they are ignored, and the sender is not told.
+- [ ] What should happen with images and voice notes from WhatsApp? For now they are ignored, and the sender is not told.
+- [ ] Should the bot read what is in an image? The model can, but its speed and its mistakes with images have not been measured. Until then a caption such as "see this" is sorted without the image, and nobody is told.
 - [ ] WhatsApp's price per reply: each group reply counts once per person who receives it.
 - [ ] Where is the code hosted, who owns CI, and where is the service deployed?

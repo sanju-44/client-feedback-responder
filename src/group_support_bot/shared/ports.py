@@ -66,6 +66,16 @@ class MessageStore(Protocol):
         """The group's newest messages, oldest first."""
         ...
 
+    async def find_message(
+        self, tenant_id: str, group_id: str, message_id: str
+    ) -> StoredMessage | None:
+        """One message of this group."""
+        ...
+
+    async def find_image(self, tenant_id: str, group_id: str, message_id: str) -> bytes | None:
+        """The image of one message of this group."""
+        ...
+
     async def next_waiting_message(self) -> StoredMessage | None:
         """The oldest unsorted message of any client."""
         ...
