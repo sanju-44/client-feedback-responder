@@ -27,7 +27,7 @@ article{background:var(--card);border-radius:12px;padding:7px 10px;max-width:min
 .photo img{display:block;width:260px;max-width:100%;height:200px;object-fit:cover}
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:5px;margin-top:3px;font-size:12px;color:var(--soft)}
 .foot span{border:1px solid var(--line);border-radius:99px;padding:0 8px}
-.foot .issue{background:#b3361e;border-color:#b3361e;color:#fff}.foot .suggestion{background:#1f5f99;border-color:#1f5f99;color:#fff}
+.foot .issue{background:#b3361e;border-color:#b3361e;color:#fff}.foot .suggestion{background:#1f5f99;border-color:#1f5f99;color:#fff}.foot .solved{background:#1d6b45;border-color:#1d6b45;color:#fff}
 .quote{display:block;width:100%;text-align:left;background:var(--shade);border:0;border-left:4px solid var(--accent);border-radius:6px;padding:4px 8px;margin:3px 0;font-size:14px;color:var(--soft)}
 .quote b{display:block;color:var(--accent)}
 .quote span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
@@ -131,6 +131,7 @@ function addFoot(card, message) {
   } else {
     if (message.status === 'waiting') add(foot, 'span', 'sorting…');
     else add(foot, 'span', message.label ?? 'not sorted', message.label ?? '');
+    if (message.is_solved) add(foot, 'span', 'solved', 'solved');
     if (message.needs_person) add(foot, 'span', 'needs a person');
   }
   add(foot, 'time', clock.format(new Date(message.sent_at)));

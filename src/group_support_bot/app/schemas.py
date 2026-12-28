@@ -66,7 +66,9 @@ class GroupResponse(BaseModel):
 
 
 class MessageResponse(BaseModel):
-    """`label` is empty while a message waits, for the bot's replies, and when sorting failed."""
+    """`label` is empty while a message waits, for the bot's replies, and when sorting failed.
+    `is_solved` is for an issue: somebody who answered it said that it is solved.
+    """
 
     message_id: str
     sender_id: str
@@ -78,6 +80,7 @@ class MessageResponse(BaseModel):
     status: MessageStatus
     label: MessageLabel | None
     needs_person: bool
+    is_solved: bool
     reply_to_message_id: str | None
     delivery_status: DeliveryStatus | None
 

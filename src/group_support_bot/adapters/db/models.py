@@ -97,6 +97,7 @@ class MessageRow(Base):
     status: Mapped[str]
     label: Mapped[str | None]
     needs_person: Mapped[bool] = mapped_column(server_default=false())
+    is_solved: Mapped[bool] = mapped_column(server_default=false())
     failed_attempts: Mapped[int] = mapped_column(server_default="0")
     reply_to_message_id: Mapped[str | None] = mapped_column(ForeignKey("messages.message_id"))
     delivery_status: Mapped[str | None]

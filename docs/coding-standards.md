@@ -86,7 +86,7 @@ A request flows controller → service → port → adapter, and the response fl
 | `group` | One group chat | room, channel |
 | `channel` | Where messages come from, such as WhatsApp or the simulator | source, provider |
 | `tenant` | One client; the column is `tenant_id` | customer, account |
-| `issue`, `suggestion`, `other` | What triage decides a message is | ticket, bug, complaint |
+| `issue`, `solved`, `suggestion`, `other` | What triage decides a message is | ticket, bug, complaint, fixed, closed |
 | `reply` | What the bot sends back | response, answer |
 | `known issue`, `solution` | A problem of one client that we know, and what to tell them | FAQ, article |
 | `tool` | One lookup on the MCP server | function, action |

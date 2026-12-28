@@ -172,6 +172,45 @@ async def test_group_never_shows_another_clients_messages(repository: MessageRep
     assert await repository.list_messages(group, limit=10) == []
 
 
+async def test_solved_issue_needs_no_person_and_other_messages_stay_as_they_are(
+    repository: MessageRepository,
+) -> None:
+    group = await saved_group(repository)
+    elsewhere = await saved_group(repository)
+    flagged = MessageOutcome(label=MessageLabel.ISSUE, needs_person=True)
+    issues = []
+    for place, channel_message_id in ((group, "m1"), (group, "m2"), (elsewhere, "m1")):
+        issue = await repository.save_message(
+            place, incoming_message(channel_message_id=channel_message_id), gets_reply=True
+        )
+        await repository.save_outcome(issue, flagged)
+        issues.append(issue)
+    first, _, foreign = issues
+    good_news = await repository.save_message(
+        group, incoming_message("It works now", channel_message_id="m3"), gets_reply=True
+    )
+
+    await repository.save_outcome(
+        good_news,
+        MessageOutcome(
+            label=MessageLabel.SOLVED,
+            needs_person=False,
+            solved_message_ids=(first.message_id, foreign.message_id),
+        ),
+    )
+
+    saved = [
+        *await repository.list_messages(group, limit=10),
+        *await repository.list_messages(elsewhere, limit=10),
+    ]
+    assert [(message.is_solved, message.needs_person) for message in saved] == [
+        (True, False),
+        (False, True),
+        (False, False),
+        (False, True),
+    ]
+
+
 async def test_failed_attempts_are_counted(repository: MessageRepository) -> None:
     group = await saved_group(repository)
     message = await repository.save_message(group, incoming_message(), gets_reply=True)

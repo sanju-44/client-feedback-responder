@@ -67,8 +67,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .on>.wire::after{border-top-color:var(--accent)}
 .on>.node:not(.ask,.end){border-color:var(--accent)}
 .on>.ask{--edge:var(--accent)}
-.left>.exit>.out::before{border-top:4px solid var(--accent);top:calc(50% - 2px)}
-.left>.exit>.out::after{border-left-color:var(--accent)}
+.left>.exit>.out:has(+.here)::before{border-top:4px solid var(--accent);top:calc(50% - 2px)}
+.left>.exit>.out:has(+.here)::after{border-left-color:var(--accent)}
 .here{box-shadow:0 0 0 3px var(--bg),0 0 0 7px var(--accent)}
 
 /* narrow: the wire moves to the left, and the ways out go below their question */
@@ -105,6 +105,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tags span{border:1px solid var(--wire);border-radius:99px;padding:0 9px}
 .tags .issue,.tags .needs{background:var(--person);border-color:var(--person);color:#fff}
 .tags .suggestion{background:var(--idea);border-color:var(--idea);color:#fff}
+.tags .solved{background:#1d6b45;border-color:#1d6b45;color:#fff}
 .none{font-size:14px;color:var(--soft);text-align:center}
 #flowColumn{grid-column:1;grid-row:1}
 
@@ -189,13 +190,13 @@ footer p+p{margin-top:10px}
 </li>
 <li class="step">
 <div class="wire"></div>
-<div class="node"><h3>The AI model picks a label</h3><p>It has three to choose from: issue, suggestion or other. It can’t answer anything else, whatever the message says. The model is <code data-setting="SUPPORT_MODEL_NAME">qwen3.5:4b</code> and runs on this computer.</p><p class="src"><code>modules/triage/api.py</code><code>domain/triage_rules.py</code></p></div>
+<div class="node"><h3>The AI model picks a label</h3><p>It reads the whole conversation: the message, its photo and the messages above it. So it can tell “still the same” from “works now”. It has four labels to choose from: issue, solved, suggestion or other. It can’t answer anything else, whatever the message says. The model is <code data-setting="SUPPORT_MODEL_NAME">qwen3.5:4b</code> and runs on this computer.</p><p class="src"><code>modules/triage/api.py</code><code>domain/triage_rules.py</code></p></div>
 <div class="exit"><div class="out"><span>fails</span></div><div class="end person" id="unsorted" data-if="if the model fails"><b>Tried again, then flagged</b>The worker waits <span data-setting="SUPPORT_SORTING_RETRY_SECONDS">10</span> seconds and tries again. After <span data-setting="SUPPORT_SORTING_MAX_ATTEMPTS">3</span> failed tries, a person has to look. No reply. A photo that it can’t describe ends here too.</div></div>
 </li>
 <li class="step">
 <div class="wire"></div>
-<div class="node ask"><h3>Is it an issue?</h3><p>Something is broken, wrong, missing, slow or late.</p></div>
-<div class="exit"><div class="out"><span>no</span></div><div class="end" id="not-an-issue" data-if="no"><b>Saved with its label</b>Suggestions and everything else get no reply and no flag.</div></div>
+<div class="node ask"><h3>Is it an issue?</h3><p>Something is broken, wrong, missing, slow or late, and it is still open.</p></div>
+<div class="exit"><div class="out"><span>solved</span></div><div class="end good" id="solved" data-if="solved"><b>The issues above it are closed</b>They are marked as solved and need no person any more. Anyone in the group can say so, our own team too. Without the Reply button, the bot can’t tell which issue is meant, and closes none.</div><div class="out"><span>no</span></div><div class="end" id="not-an-issue" data-if="no"><b>Saved with its label</b>Suggestions and everything else get no reply and no flag.</div></div>
 </li>
 <li class="step">
 <div class="wire">yes</div>
@@ -361,6 +362,13 @@ footer p+p{margin-top:10px}
     "reply": "Thanks for reporting this, Daniel (client). I have noted it, and a person from our team will look at it."
   },
   {
+    "id": "works", "name": "It works now", "end": "solved",
+    "sender_id": "demo-daniel", "sender_name": "Daniel (client)", "answers": "otp", "has_photo": false,
+    "text": "The code came now, thank you",
+    "label": "solved", "match": null, "needs_person": false,
+    "reply": null
+  },
+  {
     "id": "slow", "name": "A new problem", "end": "no-match",
     "sender_id": "demo-asha", "sender_name": "Asha (client)", "answers": null, "has_photo": false,
     "text": "The dashboard takes a minute to open since this morning",
@@ -402,11 +410,11 @@ footer p+p{margin-top:10px}
   "deploy/local/docker-compose.gpu.yml": "9261d6265865",
   "deploy/local/docker-compose.yml": "a39dfee089a9",
   "deploy/local/tools-role.sql": "b26e6eb03cc6",
-  "src/group_support_bot/adapters/db/models.py": "08ce6ede703a",
+  "src/group_support_bot/adapters/db/models.py": "80ed63419a75",
   "src/group_support_bot/adapters/db/session.py": "8d3d52b192d8",
   "src/group_support_bot/adapters/known_issue_repository.py": "6a91743e204c",
   "src/group_support_bot/adapters/mcp_tool_server.py": "302d3a29eafa",
-  "src/group_support_bot/adapters/message_repository.py": "3e4b151817ab",
+  "src/group_support_bot/adapters/message_repository.py": "9e16a88260d5",
   "src/group_support_bot/adapters/ollama_model.py": "75c3ac42d504",
   "src/group_support_bot/adapters/whatsapp_channel.py": "cde06335f906",
   "src/group_support_bot/app/routes/groups.py": "3601d10b4c82",
@@ -417,17 +425,17 @@ footer p+p{margin-top:10px}
   "src/group_support_bot/domain/image_rules.py": "9adfb4b6f4fe",
   "src/group_support_bot/domain/lookup_rules.py": "97c0bace9179",
   "src/group_support_bot/domain/reply_texts.py": "4db85835635e",
-  "src/group_support_bot/domain/thread_rules.py": "1ba83a433741",
-  "src/group_support_bot/domain/triage_rules.py": "ead330834d8a",
+  "src/group_support_bot/domain/thread_rules.py": "72ad812ec575",
+  "src/group_support_bot/domain/triage_rules.py": "647b53f53276",
   "src/group_support_bot/modules/intake/api.py": "c375f6f20408",
   "src/group_support_bot/modules/lookup/api.py": "a664b29e87e1",
   "src/group_support_bot/modules/reply/api.py": "6eb566496ac7",
   "src/group_support_bot/modules/triage/api.py": "660994eb1ed1",
   "src/group_support_bot/modules/vision/api.py": "40843a2de2bd",
   "src/group_support_bot/pipeline/channel_updates.py": "a256fe78931b",
-  "src/group_support_bot/pipeline/message_flow.py": "bae2f55689c1",
+  "src/group_support_bot/pipeline/message_flow.py": "51851e4ceb94",
   "src/group_support_bot/pipeline/reply_delivery.py": "6ef97ee7643b",
-  "src/group_support_bot/shared/contracts.py": "75fbbf07ae7a",
+  "src/group_support_bot/shared/contracts.py": "4ff39d02257c",
   "src/group_support_bot/shared/settings.py": "7625d0c110b8",
   "src/support_tools/clients/known_issue_reader.py": "197b8b578128",
   "src/support_tools/server.py": "da13098a0e78",

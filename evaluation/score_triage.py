@@ -6,14 +6,14 @@ import asyncio
 import sys
 from pathlib import Path
 
-from scoring import score
+from scoring import ShownTexts, score
 
 from group_support_bot.app.wiring import get_language_model
 from group_support_bot.modules.triage.api import sort_message
 
 
-async def label_of(_: str, thread_text: str) -> str:
-    return await sort_message(thread_text, get_language_model())
+async def label_of(texts: ShownTexts) -> str:
+    return await sort_message(texts.to_sort, get_language_model())
 
 
 if __name__ == "__main__":

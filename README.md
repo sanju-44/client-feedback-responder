@@ -2,7 +2,7 @@
 
 Reads a group chat shared by a client and our team, and replies to issues from the people it is told to serve. A local AI model sorts and answers the messages, and an MCP server gives it our data. Messages come from a simulated group on your laptop, or from WhatsApp.
 
-**State:** a simulated group works: messages are saved, sorted into issue, suggestion or other, and issues from listed people get the solution of a known issue, or a “noted, a person will look” reply.
+**State:** a simulated group works: messages are saved, sorted into issue, solved, suggestion or other, and issues from listed people get the solution of a known issue, or a “noted, a person will look” reply.
 
 ## Start here
 

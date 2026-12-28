@@ -93,7 +93,9 @@ class MessageStore(Protocol):
         ...
 
     async def save_outcome(self, message: StoredMessage, outcome: MessageOutcome) -> None:
-        """Finishes a message and posts its reply, together. Does nothing if already finished."""
+        """Finishes a message, posts its reply and closes the issues it solves, together. Does
+        nothing if already finished.
+        """
         ...
 
     async def has_answered_with(

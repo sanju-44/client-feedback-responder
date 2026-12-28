@@ -212,7 +212,8 @@ class MessageRepository:
             return attempts.one()
 
     async def save_outcome(self, message: StoredMessage, outcome: MessageOutcome) -> None:
-        """Finishes a message and posts its reply in one transaction, so neither exists alone.
+        """Finishes a message, posts its reply and closes the issues it solves. One transaction, so
+        none of them happens alone.
 
         Only a waiting message is finished, so it can never get two replies.
         """
@@ -232,8 +233,19 @@ class MessageRepository:
                 )
                 .returning(MessageRow.message_id)
             )
-            if finished is not None and outcome.reply_text is not None:
+            if finished is None:
+                return
+            if outcome.reply_text is not None:
                 session.add(_reply_row(message, outcome.reply_text, outcome.reply_delivery))
+            await session.execute(
+                update(MessageRow)
+                .where(
+                    MessageRow.tenant_id == message.tenant_id,
+                    MessageRow.group_id == message.group_id,
+                    MessageRow.message_id.in_(outcome.solved_message_ids),
+                )
+                .values(is_solved=True, needs_person=False)
+            )
 
     async def has_answered_with(
         self, message: StoredMessage, known_issue_id: str, within_days: int
@@ -384,6 +396,7 @@ def _to_contract(row: MessageRow) -> StoredMessage:
         status=MessageStatus(row.status),
         label=None if row.label is None else MessageLabel(row.label),
         needs_person=row.needs_person,
+        is_solved=row.is_solved,
         reply_to_message_id=row.reply_to_message_id,
         delivery_status=(
             None if row.delivery_status is None else DeliveryStatus(row.delivery_status)

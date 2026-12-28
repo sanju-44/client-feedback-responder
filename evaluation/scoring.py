@@ -10,10 +10,10 @@ import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from group_support_bot.app.wiring import close_connections, get_language_model
-from group_support_bot.domain.thread_rules import text_in_thread, text_with_image
+from group_support_bot.domain.thread_rules import text_to_match, text_to_sort, text_with_image
 from group_support_bot.modules.vision.api import describe_image
 from group_support_bot.shared.contracts import MessageStatus, StoredMessage
 from group_support_bot.shared.errors import RetryableError
@@ -24,12 +24,16 @@ REQUIRED_SHARE = 0.9
 IMAGES = Path(__file__).with_name("images")
 
 
-async def score(cases_file: Path, answer: Callable[[str, str], Awaitable[str]]) -> bool:
-    """Prints every wrong answer and the totals. True when enough are right.
+class ShownTexts(NamedTuple):
+    """A message as the bot shows it to the model: on its own, for sorting and for matching."""
 
-    `answer` gets the text of a message, its image told in words, and the same with the messages it
-    answers.
-    """
+    alone: str
+    to_sort: str
+    to_match: str
+
+
+async def score(cases_file: Path, answer: Callable[[ShownTexts], Awaitable[str]]) -> bool:
+    """Prints every wrong answer and the totals. True when enough are right."""
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     configure_logging(LogLevel.WARNING)
     cases = json.loads(cases_file.read_text(encoding="utf-8"))
@@ -37,7 +41,7 @@ async def score(cases_file: Path, answer: Callable[[str, str], Awaitable[str]]) 
     started_at = time.monotonic()
     for case in cases:
         try:
-            given = await answer(*await _shown_texts(case))
+            given = await answer(await _shown_texts(case))
         except RetryableError as error:
             given = f"no answer ({error.reason})"
         if given == case["expected"]:
@@ -50,12 +54,11 @@ async def score(cases_file: Path, answer: Callable[[str, str], Awaitable[str]]) 
     return right_count >= REQUIRED_SHARE * len(cases)
 
 
-async def _shown_texts(case: dict[str, Any]) -> tuple[str, str]:
-    """The message as the bot shows it to the model, alone and with the messages it answers."""
+async def _shown_texts(case: dict[str, Any]) -> ShownTexts:
     text = text_with_image(await _message(case))
     earlier = [await _message(answered) for answered in case.get("earlier", [])]
     limit = get_settings().thread_message_max_characters
-    return text, text_in_thread(text, earlier, limit)
+    return ShownTexts(text, text_to_sort(text, earlier, limit), text_to_match(text, earlier, limit))
 
 
 async def _message(case: dict[str, Any]) -> StoredMessage:

@@ -20,22 +20,35 @@ def text_with_image(message: StoredMessage) -> str:
     return f"{message.text} {image}".strip()
 
 
-def text_in_thread(text: str, earlier: Sequence[StoredMessage], max_characters: int) -> str:
-    """The text with the messages it answers above it. Without any, the text as it is.
+def text_to_sort(text: str, earlier: Sequence[StoredMessage], max_characters: int) -> str:
+    """The conversation up to the text, because "fixed" and "still the same" only make sense there.
 
-    Each earlier message is cut to `max_characters`, so a long thread still fits the model. The
-    wording keeps a new problem from being taken for the one above it: see `make evaluate`.
+    Each earlier message is cut to `max_characters`, so a long thread still fits the model.
     """
     if not earlier:
         return text
-    thread = "\n".join(
+    return (
+        f"Earlier messages, oldest first:\n{_thread(earlier, max_characters)}\n\n"
+        f"The last message:\n{text}"
+    )
+
+
+def text_to_match(text: str, earlier: Sequence[StoredMessage], max_characters: int) -> str:
+    """The text below the messages it answers. The wording keeps a new problem from being taken for
+    the one above it: see `make evaluate`.
+    """
+    if not earlier:
+        return text
+    return (
+        "Background, already dealt with. Use it only if the message below does not say what it is "
+        f"about:\n{_thread(earlier, max_characters)}\n\nThe message:\n{text}"
+    )
+
+
+def _thread(earlier: Sequence[StoredMessage], max_characters: int) -> str:
+    return "\n".join(
         f"{message.sender_name}: {_shorten(text_with_image(message), max_characters)}"
         for message in earlier
-    )
-    return (
-        "Background, already dealt with. "
-        f"Use it only if the message below does not say what it is about:\n{thread}\n\n"
-        f"The message:\n{text}"
     )
 
 

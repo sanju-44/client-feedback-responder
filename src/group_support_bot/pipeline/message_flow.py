@@ -1,10 +1,11 @@
 """Takes the next waiting message through triage, lookup and reply."""
 
+from collections.abc import Sequence
 from enum import StrEnum
 
 import structlog
 
-from group_support_bot.domain.thread_rules import text_in_thread, text_with_image
+from group_support_bot.domain.thread_rules import text_to_match, text_to_sort, text_with_image
 from group_support_bot.modules.intake import api as intake
 from group_support_bot.modules.lookup import api as lookup
 from group_support_bot.modules.reply import api as reply
@@ -14,6 +15,7 @@ from group_support_bot.shared.contracts import (
     ChannelName,
     DeliveryStatus,
     KnownIssue,
+    MessageLabel,
     MessageOutcome,
     StoredMessage,
 )
@@ -32,20 +34,25 @@ class FlowResult(StrEnum):
 async def process_next_message(
     store: MessageStore, model: LanguageModel, source: KnownIssueSource, settings: Settings
 ) -> FlowResult:
-    """Sorts the oldest waiting message and replies if it should. One failure is one attempt."""
+    """Sorts the oldest waiting message, and replies or closes the issues it answers if it should.
+    One failure is one attempt.
+    """
     message = await store.next_waiting_message()
     if message is None:
         return FlowResult.NOTHING_WAITING
     earlier = await intake.list_earlier_messages(message, store, settings.thread_max_messages)
     try:
         text = text_with_image(await _look_at_image(message, store, model))
-        thread_text = text_in_thread(text, earlier, settings.thread_message_max_characters)
-        label = await triage.sort_message(thread_text, model)
+        max_characters = settings.thread_message_max_characters
+        label = await triage.sort_message(text_to_sort(text, earlier, max_characters), model)
     except RetryableError as error:
         await _record_failure(message, error, store, settings.sorting_max_attempts)
         return FlowResult.FAILED
-    outcome = MessageOutcome(label=label, needs_person=False)
+    outcome = MessageOutcome(
+        label=label, needs_person=False, solved_message_ids=_solved_issues(label, earlier)
+    )
     if reply.is_reply_due(message, label):
+        thread_text = text_to_match(text, earlier, max_characters)
         known_issue = await _find_new_solution(
             message, text, thread_text, store, model, source, settings
         )
@@ -72,6 +79,13 @@ async def _look_at_image(
     return message.model_copy(update={"image_description": description})
 
 
+def _solved_issues(label: MessageLabel, earlier: Sequence[StoredMessage]) -> tuple[str, ...]:
+    """The issues above a message that says that the problem is solved."""
+    if label is not MessageLabel.SOLVED:
+        return ()
+    return tuple(above.message_id for above in earlier if above.label is MessageLabel.ISSUE)
+
+
 async def _finish(message: StoredMessage, outcome: MessageOutcome, store: MessageStore) -> None:
     await store.save_outcome(message, outcome)
     structlog.get_logger().info(
@@ -80,6 +94,7 @@ async def _finish(message: StoredMessage, outcome: MessageOutcome, store: Messag
         label=outcome.label,
         has_reply=outcome.reply_text is not None,
         known_issue_id=outcome.known_issue_id,
+        solved_count=len(outcome.solved_message_ids),
     )
 
 

@@ -8,7 +8,7 @@ import asyncio
 import sys
 from pathlib import Path
 
-from scoring import score
+from scoring import ShownTexts, score
 
 from group_support_bot.app.load_known_issues import KnownIssueFile
 from group_support_bot.app.wiring import get_language_model
@@ -28,9 +28,9 @@ class DemoSource:
         ).known_issues
 
 
-async def known_issue_of(text: str, thread_text: str) -> str:
+async def known_issue_of(texts: ShownTexts) -> str:
     known_issue = await find_known_issue(
-        "ten_demo", text, thread_text, DemoSource(), get_language_model()
+        "ten_demo", texts.alone, texts.to_match, DemoSource(), get_language_model()
     )
     return NO_MATCH if known_issue is None else known_issue.known_issue_id
 

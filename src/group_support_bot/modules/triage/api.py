@@ -1,4 +1,4 @@
-"""Sorts a message: issue, suggestion or other."""
+"""Sorts a message: issue, solved, suggestion or other."""
 
 from group_support_bot.domain.triage_rules import TRIAGE_INSTRUCTIONS
 from group_support_bot.shared.contracts import MessageLabel

@@ -59,6 +59,7 @@ async def test_issue_from_a_listed_member_gets_a_reply_and_is_flagged() -> None:
     [
         ("asha", "suggestion"),
         ("asha", "other"),
+        ("asha", "solved"),
         ("meera", "issue"),
         ("a-stranger", "issue"),
     ],
@@ -203,6 +204,26 @@ async def test_reply_is_sorted_and_looked_up_with_the_messages_it_answers() -> N
         assert "The login page is broken" in text
         assert "It still happens" in text
     assert store.outcomes["msg_m2"].known_issue_id == LOGIN_ISSUE.known_issue_id
+
+
+async def test_message_that_says_solved_closes_the_issues_above_it_and_nothing_else() -> None:
+    store = FakeStore()
+    thread = [("asha", "issue"), ("meera", "other"), ("asha", "issue"), ("meera", "solved")]
+    for number, (sender_id, label) in enumerate(thread, start=1):
+        message = incoming_message(
+            sender_id=sender_id,
+            channel_message_id=f"m{number}",
+            reply_to_message_id=f"msg_m{number - 1}" if number > 1 else None,
+        )
+        await intake.accept_message(
+            ChannelName.SIMULATOR, "grp_test", message, store, max_characters=100, max_image_bytes=1
+        )
+        await process(store, FakeModel(label))
+
+    assert store.outcomes["msg_m4"] == MessageOutcome(
+        label=MessageLabel.SOLVED, needs_person=False, solved_message_ids=("msg_m1", "msg_m3")
+    )
+    assert store.outcomes["msg_m3"].solved_message_ids == ()
 
 
 async def store_with_image(caption: str = "") -> FakeStore:

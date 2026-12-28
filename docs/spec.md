@@ -17,7 +17,8 @@ A client and our team share a group chat. People mention problems, ideas and eve
 | What comes out | A reply in the same group, only to an issue, and only when its sender is a listed member with `gets_reply` |
 | Everyone else | Our team, members without `gets_reply` and unknown people: saved and sorted, never answered |
 | Groups | One for now. Others can follow, each with its own member list |
-| How a message can end | Answered; flagged for a person; saved without a reply (a suggestion or other) |
+| How a message can end | Answered; flagged for a person; saved without a reply (solved, a suggestion or other) |
+| Solved issues | A message that says that a problem is solved closes the issues it answers, whoever wrote it. They need no person any more |
 | When there is no useful data | The bot says that a person will look at it, and flags the message |
 | Model | Qwen 3.5 4B, local, served by Ollama. No message leaves our own machines for a model |
 | Data for answers | Tools on our MCP server. The first one finds known issues in our own database |
@@ -57,7 +58,7 @@ src/group_support_bot/      The bot
   modules/
     intake/                 Accepts a message from any channel
     vision/                 Tells in words what an image shows
-    triage/                 Issue, suggestion or other
+    triage/                 Issue, solved, suggestion or other
     lookup/                 Gets data through the MCP tools
     reply/                  Writes the answer, or flags a person
   domain/                   Business knowledge
@@ -73,7 +74,7 @@ tests/                      unit, integration, architecture
 | --- | --- | --- | --- | --- | --- |
 | 1 | `intake` | `IncomingMessage` | `StoredMessage`, waiting | Finds the client from the group, marks whether the sender gets replies, checks the image and the message it answers, saves a repeated message once | `RequestRejectedError` |
 | 2 | `vision` | An image | Its description, saved with the message | Asks the model what the image shows, once. The steps below read the description after the caption | `RetryableError` |
-| 3 | `triage` | The text, with the messages it answers | `MessageLabel` | Asks the model: issue, suggestion or other | `RetryableError` |
+| 3 | `triage` | The text, with the messages it answers | `MessageLabel` | Asks the model: issue, solved, suggestion or other. It judges the whole conversation: "still the same" after a fix is an open issue again | `RetryableError` |
 | 4 | `lookup` | An issue that gets a reply | `KnownIssue`, or none | Gets the client's known issues from the MCP server, and lets the model pick the one that matches. A message that answers another is matched together with the messages above it, and then on its own. Its own match wins: "that works now, but the export is empty" is about the export. When the first finds nothing, there is no match | `RetryableError` |
 | 5 | `reply` | The message and the known issue | The reply | The stored solution word for word, or: noted, a person will look | |
 
@@ -85,6 +86,8 @@ How a message ends:
 | The same, but no known issue matches, or the lookup failed | issue | Noted, a person will look | Yes |
 | The same person got that solution in the last `SUPPORT_REPEATED_SOLUTION_DAYS` days | issue | Noted, a person will look | Yes |
 | An issue from anyone else | issue | No | No |
+| A problem is solved, as somebody says who answers it | solved | No | No. The issues above it, up to `SUPPORT_THREAD_MAX_MESSAGES` messages, are marked `is_solved`, and their flags are removed |
+| The same, but it answers no message | solved | No | No. The bot cannot tell which issue is meant, so none is closed |
 | A suggestion or anything else | suggestion or other | No | No |
 | The model failed `SUPPORT_SORTING_MAX_ATTEMPTS` times, at describing the image or at sorting | None | No | Yes |
 
@@ -160,6 +163,7 @@ Open. Migrations run as a separate step when deployed, and at start-up locally.
 
 ## Open items
 
+- [ ] When one thread holds two different issues, "it works now" closes both. How often does that happen?
 - [ ] WhatsApp: who gets the Official Business Account, and when? Existing groups probably cannot be connected: Meta's pages only describe groups created through the API.
 - [ ] Who keeps the list of members who get replies, once the group is real? For now it is a file that `make demo` loads.
 - [ ] Who writes and approves the known issues of a real client? The client reads the solutions as they are.

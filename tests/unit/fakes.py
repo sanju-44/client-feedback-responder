@@ -186,6 +186,12 @@ class FakeStore:
 
     async def save_outcome(self, message: StoredMessage, outcome: MessageOutcome) -> None:
         self.outcomes[message.message_id] = outcome
+        self.messages = [
+            saved.model_copy(update={"label": outcome.label})
+            if saved.message_id == message.message_id
+            else saved
+            for saved in self.messages
+        ]
 
     async def has_answered_with(
         self, message: StoredMessage, known_issue_id: str, within_days: int

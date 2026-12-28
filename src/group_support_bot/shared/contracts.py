@@ -20,6 +20,7 @@ class MessageLabel(StrEnum):
     """What triage decides a message is."""
 
     ISSUE = "issue"
+    SOLVED = "solved"
     SUGGESTION = "suggestion"
     OTHER = "other"
 
@@ -93,7 +94,8 @@ class Image(_Contract):
 
 class StoredMessage(_Contract):
     """A saved message, the bot's own replies included. Its image is read on its own, and
-    `image_description` tells what it shows once the model has looked at it.
+    `image_description` tells what it shows once the model has looked at it. An issue `is_solved`
+    when somebody who answered it said so.
     """
 
     message_id: str
@@ -110,6 +112,7 @@ class StoredMessage(_Contract):
     status: MessageStatus
     label: MessageLabel | None
     needs_person: bool
+    is_solved: bool = False
     reply_to_message_id: str | None
     delivery_status: DeliveryStatus | None
 
@@ -123,13 +126,16 @@ class KnownIssue(_Contract):
 
 
 class MessageOutcome(_Contract):
-    """How a message ended. No label means that the model could not sort it."""
+    """How a message ended. No label means that the model could not sort it. `solved_message_ids`
+    are the issues that this message says are solved.
+    """
 
     label: MessageLabel | None
     needs_person: bool
     reply_text: str | None = None
     reply_delivery: DeliveryStatus | None = None
     known_issue_id: str | None = None
+    solved_message_ids: tuple[str, ...] = ()
 
 
 class OutgoingReply(_Contract):
