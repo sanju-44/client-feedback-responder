@@ -13,7 +13,7 @@ A client and our team share a group chat. People mention problems, ideas and eve
 | Who calls it | A chat channel: a simulated group on the laptop, and WhatsApp's official Cloud API for one-to-one chats. A WhatsApp group follows with the Official Business Account. Other channels may follow |
 | What goes in | Messages from a group: text, one JPEG or PNG image with or without a caption, and answers to an earlier message. Images and answers come from the simulated group only so far |
 | Answers to a message | The bot reads such a message together with the ones it answers, up to `SUPPORT_THREAD_MAX_MESSAGES` of them |
-| Images | Saved and shown. The bot does not look at them: it goes by the caption, and an image without one is for a person |
+| Images | Saved and shown. The model describes an image once, in words, and those words are read as part of the message, also when somebody answers it |
 | What comes out | A reply in the same group, only to an issue, and only when its sender is a listed member with `gets_reply` |
 | Everyone else | Our team, members without `gets_reply` and unknown people: saved and sorted, never answered |
 | Groups | One for now. Others can follow, each with its own member list |
@@ -28,7 +28,7 @@ A client and our team share a group chat. People mention problems, ideas and eve
 | Where it runs | Docker on a laptop. Deployment is open |
 | Sensitive data | Any kind may appear in a message. See "Data, storage and security" |
 
-**Out of scope for now:** a second group, WhatsApp groups, images and answers from WhatsApp, reading what is in an image, several images in one message, voice notes, replies to suggestions, several channels at once, unofficial WhatsApp libraries.
+**Out of scope for now:** a second group, WhatsApp groups, images and answers from WhatsApp, several images in one message, voice notes, replies to suggestions, several channels at once, unofficial WhatsApp libraries.
 
 ## Architecture
 
@@ -56,6 +56,7 @@ src/group_support_bot/      The bot
   pipeline/                 Runs the modules in order
   modules/
     intake/                 Accepts a message from any channel
+    vision/                 Tells in words what an image shows
     triage/                 Issue, suggestion or other
     lookup/                 Gets data through the MCP tools
     reply/                  Writes the answer, or flags a person
@@ -71,9 +72,10 @@ tests/                      unit, integration, architecture
 | # | Module | Takes in | Hands on | What it does | May raise |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `intake` | `IncomingMessage` | `StoredMessage`, waiting | Finds the client from the group, marks whether the sender gets replies, checks the image and the message it answers, saves a repeated message once | `RequestRejectedError` |
-| 2 | `triage` | The text, with the messages it answers | `MessageLabel` | Asks the model: issue, suggestion or other | `RetryableError` |
-| 3 | `lookup` | An issue that gets a reply | `KnownIssue`, or none | Gets the client's known issues from the MCP server, and lets the model pick the one that matches. A message that answers another is matched together with the messages above it, and then on its own. Its own match wins: "that works now, but the export is empty" is about the export. When the first finds nothing, there is no match | `RetryableError` |
-| 4 | `reply` | The message and the known issue | The reply | The stored solution word for word, or: noted, a person will look | |
+| 2 | `vision` | An image | Its description, saved with the message | Asks the model what the image shows, once. The steps below read the description after the caption | `RetryableError` |
+| 3 | `triage` | The text, with the messages it answers | `MessageLabel` | Asks the model: issue, suggestion or other | `RetryableError` |
+| 4 | `lookup` | An issue that gets a reply | `KnownIssue`, or none | Gets the client's known issues from the MCP server, and lets the model pick the one that matches. A message that answers another is matched together with the messages above it, and then on its own. Its own match wins: "that works now, but the export is empty" is about the export. When the first finds nothing, there is no match | `RetryableError` |
+| 5 | `reply` | The message and the known issue | The reply | The stored solution word for word, or: noted, a person will look | |
 
 How a message ends:
 
@@ -84,8 +86,7 @@ How a message ends:
 | The same person got that solution in the last `SUPPORT_REPEATED_SOLUTION_DAYS` days | issue | Noted, a person will look | Yes |
 | An issue from anyone else | issue | No | No |
 | A suggestion or anything else | suggestion or other | No | No |
-| An image without a caption, from anyone | None | No | Yes |
-| The model failed `SUPPORT_SORTING_MAX_ATTEMPTS` times | None | No | Yes |
+| The model failed `SUPPORT_SORTING_MAX_ATTEMPTS` times, at describing the image or at sorting | None | No | Yes |
 
 What becomes of a WhatsApp reply:
 
@@ -134,7 +135,7 @@ Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not an
 
 ## Data, storage and security
 
-- Messages, images, senders, labels and replies are stored in Postgres, in full, with no automatic deletion.
+- Messages, images, what the images show, senders, labels and replies are stored in Postgres, in full, with no automatic deletion.
 - Tables: `tenants`, `groups`, `group_members` (who gets replies), `messages` (the bot's replies included), `message_images` and `known_issues`.
 - What an image is, is read from its first bytes, never from its name or a claimed type. It is handed out as exactly that type.
 - Never logged: message text, names, phone numbers, model prompts and answers.
@@ -151,7 +152,7 @@ See `docs/coding-standards.md` for the layers and `docs/ci.md` for the pipeline.
 
 `docs/how-it-works.html` shows the flow as a diagram. `tests/unit/test_flow_page.py` keeps it true: it runs the page's examples through the flow, compares its numbers with the settings, and fails when the code that the page shows has changed since the two were last compared.
 
-`make evaluate` scores the model on made-up messages, first the sorting and then the matching with known issues, and fails below 90% right. Run it before any change to a prompt or to the model, and add every message it got wrong in real use, reworded.
+`make evaluate` scores the model on made-up messages, some with a drawn screenshot from `evaluation/images/`, first the sorting and then the matching with known issues, and fails below 90% right. Run it before any change to a prompt or to the model, and add every message it got wrong in real use, reworded.
 
 ## Deployment
 
@@ -168,6 +169,6 @@ Open. Migrations run as a separate step when deployed, and at start-up locally.
 - [ ] Which reply time is acceptable? The model's speed on a processor has not been measured.
 - [ ] Which languages do people write in, and should the bot answer in the same one?
 - [ ] What should happen with images and voice notes from WhatsApp? For now they are ignored, and the sender is not told.
-- [ ] Should the bot read what is in an image? The model can, but its speed and its mistakes with images have not been measured. Until then a caption such as "see this" is sorted without the image, and nobody is told.
+- [ ] How well does the model read real photos? Only drawn screenshots in English were tried, and only on a graphics chip.
 - [ ] WhatsApp's price per reply: each group reply counts once per person who receives it.
 - [ ] Where is the code hosted, who owns CI, and where is the service deployed?

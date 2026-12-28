@@ -84,5 +84,17 @@
   {"earlier": [{"sender_name": "Daniel", "text": "Monthly report has last month's numbers"}, {"sender_name": "Support bot", "text": "Thanks for reporting this, Daniel. This looks like a known issue.\n\nPlease choose \"Refresh\" at the top of the report. It keeps the last numbers until you do.\n\nIf this does not help, please tell us, and a person from our team will look at it."}], "text": "Perfect, solved", "expected": "other"},
   {"earlier": [{"sender_name": "Asha", "text": "The app closes when I add a photo"}], "text": "We are on it, will update you by evening", "expected": "other"},
   {"earlier": [{"sender_name": "Meera", "text": "Release is planned for Friday"}], "text": "Could we also get a reminder a day before?", "expected": "suggestion"},
-  {"earlier": [{"sender_name": "Meera", "text": "Invoices are now sent by email"}], "text": "I did not receive mine", "expected": "issue"}
+  {"earlier": [{"sender_name": "Meera", "text": "Invoices are now sent by email"}], "text": "I did not receive mine", "expected": "issue"},
+  {"image": "login-error.png", "text": "", "expected": "issue"},
+  {"image": "payment-error.png", "text": "see this", "expected": "issue"},
+  {"image": "empty-export.png", "text": "this is what I get after the export", "expected": "issue"},
+  {"image": "same-sms-twice.png", "text": "look at my phone", "expected": "issue"},
+  {"image": "order-and-invoice.png", "text": "why is it different?", "expected": "issue"},
+  {"image": "map-error-with-a-trick.png", "text": "", "expected": "issue"},
+  {"image": "settings.png", "text": "a dark theme would be nice here", "expected": "suggestion"},
+  {"image": "new-year.png", "text": "", "expected": "other"},
+  {"image": "new-year.png", "text": "to all of you!", "expected": "other"},
+  {"image": "orders-chart.png", "text": "the numbers for this week", "expected": "other"},
+  {"earlier": [{"sender_name": "Asha", "text": "", "image": "login-error.png"}], "text": "Same here", "expected": "issue"},
+  {"earlier": [{"sender_name": "Asha", "text": "The settings page does not open"}], "image": "settings.png", "text": "it opens again, thanks!", "expected": "other"}
 ]

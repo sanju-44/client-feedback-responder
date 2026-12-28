@@ -105,6 +105,7 @@ name = "Modules never import each other"
 type = "independence"
 modules = [
     "group_support_bot.modules.intake",
+    "group_support_bot.modules.vision",
     "group_support_bot.modules.triage",
     "group_support_bot.modules.lookup",
     "group_support_bot.modules.reply",

@@ -127,7 +127,11 @@ async def test_page_examples_end_as_the_flow_ends_them() -> None:
             settings.message_max_characters,
             settings.image_max_bytes,
         )
-        model = FakeModel(example["label"], number_by_id.get(example["match"], NO_MATCH))
+        model = FakeModel(
+            example["label"],
+            number_by_id.get(example["match"], NO_MATCH),
+            description=example.get("photo_shows", ""),
+        )
         result = await process_next_message(store, model, FakeSource(known_issues), settings)
         outcome = store.outcomes[saved.message_id]
 

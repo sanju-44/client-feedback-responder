@@ -1,5 +1,6 @@
 """The local model, served by Ollama."""
 
+import base64
 import json
 from collections.abc import Sequence
 from http import HTTPStatus
@@ -18,12 +19,19 @@ class OllamaModel:
     """A LanguageModel that answers through Ollama's chat API."""
 
     def __init__(
-        self, client: httpx.AsyncClient, model_url: str, model_name: str, context_tokens: int
+        self,
+        client: httpx.AsyncClient,
+        model_url: str,
+        model_name: str,
+        context_tokens: int,
+        description_tokens: int,
     ) -> None:
         self._client = client
         self._chat_url = f"{model_url}/api/chat"
         self._model_name = model_name
         self._context_tokens = context_tokens
+        self._choice_options = {"temperature": 0, "num_ctx": context_tokens}
+        self._description_options = {**self._choice_options, "num_predict": description_tokens}
 
     async def load(self) -> None:
         """Loads the model into memory, so that the first message does not wait for it."""
@@ -39,21 +47,36 @@ class OllamaModel:
     async def choose(self, instructions: str, text: str, options: Sequence[str]) -> str:
         """The option that fits the text. The answer's shape is enforced, so it is one of them."""
         choice = {"type": "string", "enum": list(options)}
+        shape = {"type": "object", "properties": {"choice": choice}, "required": ["choice"]}
+        settings = {"format": shape, "options": self._choice_options}
+        answer = await self._ask(instructions, {"content": text}, settings)
+        try:
+            return str(json.loads(answer)["choice"])
+        except (ValueError, KeyError, TypeError) as error:
+            raise RetryableError(ReasonCode.MODEL_ANSWER_UNUSABLE, type(error).__name__) from error
+
+    async def describe(self, instructions: str, image: bytes) -> str:
+        """What the image shows. Ollama makes a large one smaller, so that it always fits."""
+        question = {"content": "The picture.", "images": [base64.b64encode(image).decode()]}
+        return await self._ask(instructions, question, {"options": self._description_options})
+
+    async def _ask(
+        self, instructions: str, question: dict[str, Any], settings: dict[str, Any]
+    ) -> str:
         request = {
             "model": self._model_name,
             "stream": False,
             "think": False,
-            "format": {"type": "object", "properties": {"choice": choice}, "required": ["choice"]},
-            "options": {"temperature": 0, "num_ctx": self._context_tokens},
             "messages": [
                 {"role": "system", "content": instructions},
-                {"role": "user", "content": text},
+                {"role": "user", **question},
             ],
+            **settings,
         }
         response = await self._post(request)
         try:
             answer = response.json()
-            chosen = str(json.loads(answer["message"]["content"])["choice"])
+            text = str(answer["message"]["content"])
         except (ValueError, KeyError, TypeError) as error:
             raise RetryableError(ReasonCode.MODEL_ANSWER_UNUSABLE, type(error).__name__) from error
         structlog.get_logger().info(
@@ -62,7 +85,7 @@ class OllamaModel:
             output_tokens=answer.get("eval_count"),
             duration_ms=answer.get("total_duration", 0) // _NANOSECONDS_PER_MS,
         )
-        return chosen
+        return text
 
     async def _post(self, request: dict[str, Any]) -> httpx.Response:
         try:

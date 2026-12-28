@@ -177,6 +177,17 @@ class MessageRepository:
                 )
             )
 
+    async def save_image_description(self, message: StoredMessage, description: str) -> None:
+        async with open_transaction(self._engine) as session:
+            await session.execute(
+                update(MessageRow)
+                .where(
+                    MessageRow.tenant_id == message.tenant_id,
+                    MessageRow.message_id == message.message_id,
+                )
+                .values(image_description=description)
+            )
+
     async def next_waiting_message(self) -> StoredMessage | None:
         async with open_transaction(self._engine) as session:
             row = await session.scalar(
@@ -366,6 +377,7 @@ def _to_contract(row: MessageRow) -> StoredMessage:
         sender_name=row.sender_name,
         text=row.text,
         has_image=row.has_image,
+        image_description=row.image_description,
         sent_at=row.sent_at,
         is_from_bot=row.is_from_bot,
         gets_reply=row.gets_reply,

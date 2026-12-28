@@ -31,6 +31,7 @@ Every setting of the service, as one table. Each environment's configuration is 
 | `SUPPORT_MESSAGE_MAX_CHARACTERS` | whole number above 0 | `4096` | Tuning | Longest message accepted |
 | `SUPPORT_MESSAGE_PAGE_SIZE` | whole number above 0 | `100` | Tuning | How many of the newest messages a group's list shows |
 | `SUPPORT_IMAGE_MAX_BYTES` | whole number above 0 | `5242880` | Tuning | Largest image accepted, 5 MB as in WhatsApp |
+| `SUPPORT_IMAGE_DESCRIPTION_MAX_TOKENS` | whole number above 0 | `160` | Tuning | How much the model may write about what an image shows. The rest is cut off |
 | `SUPPORT_THREAD_MAX_MESSAGES` | whole number above 0 | `5` | Tuning | How many of the messages that a message answers are shown to the model |
 | `SUPPORT_THREAD_MESSAGE_MAX_CHARACTERS` | whole number above 0 | `500` | Tuning | How much of each of them is shown. More needs more of `SUPPORT_MODEL_CONTEXT_TOKENS` |
 | `SUPPORT_REPEATED_SOLUTION_DAYS` | whole number above 0 | `7` | Tuning | A person who reports the same known issue again within this time gets a person, not the same solution |

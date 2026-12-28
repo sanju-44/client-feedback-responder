@@ -4,11 +4,12 @@ from enum import StrEnum
 
 import structlog
 
-from group_support_bot.domain.thread_rules import text_in_thread
+from group_support_bot.domain.thread_rules import text_in_thread, text_with_image
 from group_support_bot.modules.intake import api as intake
 from group_support_bot.modules.lookup import api as lookup
 from group_support_bot.modules.reply import api as reply
 from group_support_bot.modules.triage import api as triage
+from group_support_bot.modules.vision import api as vision
 from group_support_bot.shared.contracts import (
     ChannelName,
     DeliveryStatus,
@@ -35,19 +36,19 @@ async def process_next_message(
     message = await store.next_waiting_message()
     if message is None:
         return FlowResult.NOTHING_WAITING
-    if not message.text:  # an image alone: the model reads text only, so a person has to look
-        await _finish(message, MessageOutcome(label=None, needs_person=True), store)
-        return FlowResult.FINISHED
     earlier = await intake.list_earlier_messages(message, store, settings.thread_max_messages)
-    thread_text = text_in_thread(message.text, earlier, settings.thread_message_max_characters)
     try:
+        text = text_with_image(await _look_at_image(message, store, model))
+        thread_text = text_in_thread(text, earlier, settings.thread_message_max_characters)
         label = await triage.sort_message(thread_text, model)
     except RetryableError as error:
         await _record_failure(message, error, store, settings.sorting_max_attempts)
         return FlowResult.FAILED
     outcome = MessageOutcome(label=label, needs_person=False)
     if reply.is_reply_due(message, label):
-        known_issue = await _find_new_solution(message, thread_text, store, model, source, settings)
+        known_issue = await _find_new_solution(
+            message, text, thread_text, store, model, source, settings
+        )
         outcome = MessageOutcome(
             label=label,
             needs_person=known_issue is None,
@@ -57,6 +58,18 @@ async def process_next_message(
         )
     await _finish(message, outcome, store)
     return FlowResult.FINISHED
+
+
+async def _look_at_image(
+    message: StoredMessage, store: MessageStore, model: LanguageModel
+) -> StoredMessage:
+    """The message with what its image shows. The model looks once: its words are kept."""
+    if not message.has_image or message.image_description is not None:
+        return message
+    image = await intake.get_image(message.group_id, message.message_id, store)
+    description = await vision.describe_image(image.content, model)
+    await store.save_image_description(message, description)
+    return message.model_copy(update={"image_description": description})
 
 
 async def _finish(message: StoredMessage, outcome: MessageOutcome, store: MessageStore) -> None:
@@ -72,6 +85,7 @@ async def _finish(message: StoredMessage, outcome: MessageOutcome, store: Messag
 
 async def _find_new_solution(
     message: StoredMessage,
+    text: str,
     thread_text: str,
     store: MessageStore,
     model: LanguageModel,
@@ -84,7 +98,7 @@ async def _find_new_solution(
     logger = structlog.get_logger()
     try:
         known_issue = await lookup.find_known_issue(
-            message.tenant_id, message.text, thread_text, source, model
+            message.tenant_id, text, thread_text, source, model
         )
     except RetryableError as error:
         logger.warning(

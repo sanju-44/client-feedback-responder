@@ -49,7 +49,7 @@ When the bot has sorted a message, `ollama ps` shows `100% GPU`. Add `GPU=window
 
 ## Try the bot
 
-Open http://localhost:8000/simulator, choose who you are and write a message. The label appears when the model has sorted it. As in WhatsApp, you can answer a message (its “Reply” button, or a double-click) and send a photo (the “Photo” button, paste, or drag and drop).
+Open http://localhost:8000/simulator, choose who you are and write a message. The label appears when the model has sorted it. As in WhatsApp, you can answer a message (its “Reply” button, or a double-click) and send a photo (the “Photo” button, paste, or drag and drop). The bot reads the photo too, which takes a few seconds more.
 
 Who gets replies is set in `deploy/local/demo-group.json` with `gets_reply`. Change it, then run `make demo` again. Use made-up names only: the file is in git.
 

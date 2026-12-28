@@ -1,3 +1,4 @@
+import base64
 import json
 from collections.abc import Callable
 
@@ -6,11 +7,14 @@ import pytest
 
 from group_support_bot.adapters.ollama_model import OllamaModel
 from group_support_bot.shared.errors import ReasonCode, RetryableError
+from tests.unit.fakes import PNG_IMAGE
 
 
 def model_answering(answer: Callable[[httpx.Request], httpx.Response]) -> OllamaModel:
     client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
-    return OllamaModel(client, "http://model.test", "qwen3.5:4b", context_tokens=8192)
+    return OllamaModel(
+        client, "http://model.test", "qwen3.5:4b", context_tokens=8192, description_tokens=160
+    )
 
 
 def refuse_connection(request: httpx.Request) -> httpx.Response:
@@ -39,6 +43,30 @@ async def test_model_must_choose_from_the_options_and_sees_the_message_as_text()
         {"role": "user", "content": "It broke"},
     ]
     assert '"enum": ["issue", "other"]' in json.dumps(sent["format"])
+
+
+async def test_model_sees_the_image_and_its_description_has_a_limit() -> None:
+    requests: list[dict[str, object]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return chat_response("An error page")
+
+    assert await model_answering(answer).describe("Tell.", PNG_IMAGE) == "An error page"
+
+    (sent,) = requests
+    instructions, question = sent["messages"]  # type: ignore[misc]
+    assert instructions == {"role": "system", "content": "Tell."}
+    assert question["images"] == [base64.b64encode(PNG_IMAGE).decode()]
+    assert sent["options"] == {"temperature": 0, "num_ctx": 8192, "num_predict": 160}
+    assert "format" not in sent
+
+
+async def test_image_that_the_model_server_refuses_can_be_tried_again() -> None:
+    with pytest.raises(RetryableError) as raised:
+        await model_answering(lambda _: httpx.Response(400)).describe("Tell.", PNG_IMAGE)
+
+    assert raised.value.reason is ReasonCode.DEPENDENCY_UNAVAILABLE
 
 
 @pytest.mark.parametrize("content", ["", "no json", "[]", '{"other_key": "issue"}'])

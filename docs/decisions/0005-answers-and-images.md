@@ -1,6 +1,6 @@
 # 0005: Answers to a message, and images
 
-Date: 2026-12-28. Status: accepted.
+Date: 2026-12-28. Status: accepted, except that the bot now looks at images: see 0006.
 
 ## Decision
 

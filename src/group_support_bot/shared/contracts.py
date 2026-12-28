@@ -92,7 +92,9 @@ class Image(_Contract):
 
 
 class StoredMessage(_Contract):
-    """A saved message, the bot's own replies included. Its image is read on its own."""
+    """A saved message, the bot's own replies included. Its image is read on its own, and
+    `image_description` tells what it shows once the model has looked at it.
+    """
 
     message_id: str
     tenant_id: str
@@ -101,6 +103,7 @@ class StoredMessage(_Contract):
     sender_name: str
     text: str
     has_image: bool
+    image_description: str | None = None
     sent_at: AwareDatetime
     is_from_bot: bool
     gets_reply: bool
@@ -120,9 +123,7 @@ class KnownIssue(_Contract):
 
 
 class MessageOutcome(_Contract):
-    """How a message ended. No label means that nobody could sort it: the model failed, or there
-    was only an image.
-    """
+    """How a message ended. No label means that the model could not sort it."""
 
     label: MessageLabel | None
     needs_person: bool

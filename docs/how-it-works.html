@@ -181,17 +181,16 @@ footer p+p{margin-top:10px}
 </li>
 <li class="step">
 <div class="wire"></div>
-<div class="node ask"><h3>Does it have any text?</h3><p>The AI model reads text only. It doesn’t look at photos, it goes by the caption.</p></div>
-<div class="exit"><div class="out"><span>no</span></div><div class="end person" id="photo-only" data-if="no"><b>Flagged for a person</b>A photo without a caption gets no reply, whoever sent it.</div></div>
+<div class="node"><h3>If it has a photo, the AI model describes it</h3><p>In a few words, with the error texts it can read. From here on, those words are part of the message. The model looks at a photo once: the words are saved.</p><p class="src"><code>modules/vision/api.py</code><code>domain/image_rules.py</code></p></div>
 </li>
 <li class="step">
-<div class="wire">yes</div>
-<div class="node"><h3>If it is a reply, the messages it answers are added</h3><p>Up to <b data-setting="SUPPORT_THREAD_MAX_MESSAGES">5</b> of them, with the first <b data-setting="SUPPORT_THREAD_MESSAGE_MAX_CHARACTERS">500</b> characters of each. “Still not working” says nothing without the message above it.</p><p class="src"><code>domain/thread_rules.py</code></p></div>
+<div class="wire"></div>
+<div class="node"><h3>If it is a reply, the messages it answers are added</h3><p>Up to <b data-setting="SUPPORT_THREAD_MAX_MESSAGES">5</b> of them, with the first <b data-setting="SUPPORT_THREAD_MESSAGE_MAX_CHARACTERS">500</b> characters of each. “Still not working” says nothing without the message above it. A photo above counts too, by its description.</p><p class="src"><code>domain/thread_rules.py</code></p></div>
 </li>
 <li class="step">
 <div class="wire"></div>
 <div class="node"><h3>The AI model picks a label</h3><p>It has three to choose from: issue, suggestion or other. It can’t answer anything else, whatever the message says. The model is <code data-setting="SUPPORT_MODEL_NAME">qwen3.5:4b</code> and runs on this computer.</p><p class="src"><code>modules/triage/api.py</code><code>domain/triage_rules.py</code></p></div>
-<div class="exit"><div class="out"><span>fails</span></div><div class="end person" id="unsorted" data-if="if the model fails"><b>Tried again, then flagged</b>The worker waits <span data-setting="SUPPORT_SORTING_RETRY_SECONDS">10</span> seconds and tries again. After <span data-setting="SUPPORT_SORTING_MAX_ATTEMPTS">3</span> failed tries, a person has to look. No reply.</div></div>
+<div class="exit"><div class="out"><span>fails</span></div><div class="end person" id="unsorted" data-if="if the model fails"><b>Tried again, then flagged</b>The worker waits <span data-setting="SUPPORT_SORTING_RETRY_SECONDS">10</span> seconds and tries again. After <span data-setting="SUPPORT_SORTING_MAX_ATTEMPTS">3</span> failed tries, a person has to look. No reply. A photo that it can’t describe ends here too.</div></div>
 </li>
 <li class="step">
 <div class="wire"></div>
@@ -343,7 +342,8 @@ footer p+p{margin-top:10px}
 </footer>
 
 <!-- The examples. The test runs each one through the real flow, in this order, with the model's
-     choices given: `label` is what it sorts the message as, `match` the known issue it picks. -->
+     choices given: `photo_shows` is what it says about a photo, `label` what it sorts the message as,
+     `match` the known issue it picks. -->
 <script type="application/json" id="examples">
 [
   {
@@ -382,11 +382,12 @@ footer p+p{margin-top:10px}
     "reply": null
   },
   {
-    "id": "photo", "name": "Only a photo", "end": "photo-only",
+    "id": "photo", "name": "Only a photo", "end": "answered",
     "sender_id": "demo-daniel", "sender_name": "Daniel (client)", "answers": null, "has_photo": true,
+    "photo_shows": "The Acme Portal shows a 500 Internal Server Error on the login page.",
     "text": "",
-    "label": null, "match": null, "needs_person": true,
-    "reply": null
+    "label": "issue", "match": "login-error-500", "needs_person": false,
+    "reply": "Thanks for reporting this, Daniel (client). This looks like a known issue.\n\nPlease clear the browser's cookies for our site and sign in again. The error comes from an old session.\n\nIf this does not help, please tell us, and a person from our team will look at it."
   }
 ]
 </script>
@@ -401,32 +402,33 @@ footer p+p{margin-top:10px}
   "deploy/local/docker-compose.gpu.yml": "9261d6265865",
   "deploy/local/docker-compose.yml": "a39dfee089a9",
   "deploy/local/tools-role.sql": "b26e6eb03cc6",
-  "src/group_support_bot/adapters/db/models.py": "08a08d97ab92",
+  "src/group_support_bot/adapters/db/models.py": "08ce6ede703a",
   "src/group_support_bot/adapters/db/session.py": "8d3d52b192d8",
   "src/group_support_bot/adapters/known_issue_repository.py": "6a91743e204c",
   "src/group_support_bot/adapters/mcp_tool_server.py": "302d3a29eafa",
-  "src/group_support_bot/adapters/message_repository.py": "451ad5ae86dd",
-  "src/group_support_bot/adapters/ollama_model.py": "01a1df96452c",
+  "src/group_support_bot/adapters/message_repository.py": "3e4b151817ab",
+  "src/group_support_bot/adapters/ollama_model.py": "75c3ac42d504",
   "src/group_support_bot/adapters/whatsapp_channel.py": "cde06335f906",
   "src/group_support_bot/app/routes/groups.py": "3601d10b4c82",
   "src/group_support_bot/app/routes/health.py": "d8ef3169dccb",
   "src/group_support_bot/app/routes/simulator.py": "cd4741a1ebd8",
   "src/group_support_bot/app/routes/whatsapp.py": "82668a159694",
   "src/group_support_bot/app/worker.py": "99db15e6d6b4",
-  "src/group_support_bot/domain/image_rules.py": "b0ea95ba2df2",
+  "src/group_support_bot/domain/image_rules.py": "9adfb4b6f4fe",
   "src/group_support_bot/domain/lookup_rules.py": "97c0bace9179",
   "src/group_support_bot/domain/reply_texts.py": "4db85835635e",
-  "src/group_support_bot/domain/thread_rules.py": "fe746310882a",
+  "src/group_support_bot/domain/thread_rules.py": "1ba83a433741",
   "src/group_support_bot/domain/triage_rules.py": "ead330834d8a",
   "src/group_support_bot/modules/intake/api.py": "c375f6f20408",
   "src/group_support_bot/modules/lookup/api.py": "a664b29e87e1",
   "src/group_support_bot/modules/reply/api.py": "6eb566496ac7",
   "src/group_support_bot/modules/triage/api.py": "660994eb1ed1",
+  "src/group_support_bot/modules/vision/api.py": "40843a2de2bd",
   "src/group_support_bot/pipeline/channel_updates.py": "a256fe78931b",
-  "src/group_support_bot/pipeline/message_flow.py": "f98335caac7d",
+  "src/group_support_bot/pipeline/message_flow.py": "bae2f55689c1",
   "src/group_support_bot/pipeline/reply_delivery.py": "6ef97ee7643b",
-  "src/group_support_bot/shared/contracts.py": "e0550cba2fb7",
-  "src/group_support_bot/shared/settings.py": "2bb4b64c50aa",
+  "src/group_support_bot/shared/contracts.py": "75fbbf07ae7a",
+  "src/group_support_bot/shared/settings.py": "7625d0c110b8",
   "src/support_tools/clients/known_issue_reader.py": "197b8b578128",
   "src/support_tools/server.py": "da13098a0e78",
   "src/support_tools/settings.py": "1496ffc0249b",
@@ -441,7 +443,7 @@ const steps = [...document.querySelectorAll('#flowColumn .step')];
 const picks = document.getElementById('picks');
 const chat = document.getElementById('chat');
 const jump = document.getElementById('jump');
-const PHOTO = '<svg viewBox="0 0 180 110" role="img" aria-label="A photo"><rect width="180" height="110" fill="#9cc3d5"/><circle cx="138" cy="30" r="13" fill="#fbe9b0"/><path d="M0 110V78L48 38l40 40 26-22 66 54z" fill="#4e7d68"/><path d="M0 110V92l62-22 118 40z" fill="#35604f"/></svg>';
+const PHOTO = '<svg viewBox="0 0 180 110" role="img" aria-label="A photo of an error page"><rect width="180" height="110" fill="#e8ecf2"/><rect width="180" height="18" fill="#23406e"/><rect x="28" y="30" width="124" height="66" rx="5" fill="#fff"/><text x="40" y="60" font-size="24" font-weight="700" fill="#a3211b">500</text><path d="M40 72h92M40 82h64" stroke="#8b96a8" stroke-width="4"/></svg>';
 
 const add = (parent, tag, className, text) => {
   const element = document.createElement(tag);
@@ -450,11 +452,14 @@ const add = (parent, tag, className, text) => {
   parent.append(element);
   return element;
 };
-function bubble(name, text, {isBot, quoted, hasPhoto} = {}) {
+function bubble(name, text, {isBot, quoted, photoShows} = {}) {
   const card = add(chat, 'div', isBot ? 'bubble bot' : 'bubble');
   add(card, 'strong', '', name);
   if (quoted) add(card, 'span', 'quote', quoted);
-  if (hasPhoto) card.insertAdjacentHTML('beforeend', PHOTO);
+  if (photoShows) {
+    card.insertAdjacentHTML('beforeend', PHOTO);
+    add(card, 'span', 'quote', `The AI model’s words: ${photoShows}`);
+  }
   card.append(text);
   return card;
 }
@@ -465,11 +470,11 @@ function show(example) {
     bubble(answered.sender_name, answered.text);
     bubble('Support bot', 'The solution for the missing code', {isBot: true, quoted: answered.text});
   }
-  const card = bubble(example.sender_name, example.text, {quoted: answered?.text, hasPhoto: example.has_photo});
+  const card = bubble(example.sender_name, example.text, {quoted: answered?.text, photoShows: example.photo_shows});
   const tags = add(card, 'div', 'tags');
   add(tags, 'span', example.label ?? '', example.label ?? 'not sorted');
   if (example.needs_person) add(tags, 'span', 'needs', 'needs a person');
-  if (example.reply) bubble('Support bot', example.reply, {isBot: true, quoted: example.text});
+  if (example.reply) bubble('Support bot', example.reply, {isBot: true, quoted: example.text || 'Photo'});
   else add(chat, 'p', 'none', 'The bot doesn’t reply.');
 
   for (const button of picks.children) button.setAttribute('aria-pressed', button.dataset.id === example.id);

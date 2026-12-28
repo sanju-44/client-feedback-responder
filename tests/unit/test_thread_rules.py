@@ -1,4 +1,6 @@
-from group_support_bot.domain.thread_rules import text_in_thread
+import pytest
+
+from group_support_bot.domain.thread_rules import text_in_thread, text_with_image
 from tests.unit.fakes import PNG_IMAGE, incoming_message, stored_message
 
 MAX_CHARACTERS = 10
@@ -27,7 +29,24 @@ def test_only_an_earlier_message_over_the_limit_is_shortened() -> None:
     assert "z" * (MAX_CHARACTERS + 1) in text
 
 
-def test_earlier_image_without_a_caption_is_mentioned() -> None:
-    earlier = [stored_message(message=incoming_message("", image=PNG_IMAGE))]
+@pytest.mark.parametrize(
+    ("caption", "description", "expected"),
+    [
+        ("See this", "Error 500", "See this [photo: Error 500]"),
+        ("", "Error 500", "[photo: Error 500]"),
+        ("See this", None, "See this [photo]"),
+    ],
+    ids=["caption and image", "only an image", "nobody could tell what it shows"],
+)
+def test_image_is_shown_as_words_after_its_caption(
+    caption: str, description: str | None, expected: str
+) -> None:
+    message = stored_message(message=incoming_message(caption, image=PNG_IMAGE))
+    message = message.model_copy(update={"image_description": description})
 
-    assert "Asha: (an image)\n" in text_in_thread("What is this?", earlier, MAX_CHARACTERS)
+    assert text_with_image(message) == expected
+    assert f"Asha: {expected}\n" in text_in_thread("Same here", [message], len(expected))
+
+
+def test_message_without_an_image_is_its_text() -> None:
+    assert text_with_image(stored_message("No export")) == "No export"

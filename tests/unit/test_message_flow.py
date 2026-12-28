@@ -86,14 +86,17 @@ async def test_message_is_flagged_for_a_person_only_after_the_last_attempt(
     assert await process(store, model) is FlowResult.NOTHING_WAITING
 
 
-async def test_message_text_is_never_logged(capsys: pytest.CaptureFixture[str]) -> None:
-    store = await store_with_message_from("asha")
+async def test_message_text_and_what_an_image_shows_are_never_logged(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    store = await store_with_image("The login page is broken")
 
-    await process(store, FakeModel("issue"))
+    await process(store, FakeModel("issue", description="Error 500"))
 
     logged = capsys.readouterr().out
     assert "message.sorted" in logged
     assert "login page" not in logged
+    assert "Error 500" not in logged
     assert "Asha" not in logged
 
 
@@ -202,24 +205,68 @@ async def test_reply_is_sorted_and_looked_up_with_the_messages_it_answers() -> N
     assert store.outcomes["msg_m2"].known_issue_id == LOGIN_ISSUE.known_issue_id
 
 
-@pytest.mark.parametrize(
-    ("caption", "is_sorted"), [("", False), ("The login page is broken", True)]
-)
-async def test_only_an_image_without_a_caption_goes_straight_to_a_person(
-    caption: str, is_sorted: bool
-) -> None:
+async def store_with_image(caption: str = "") -> FakeStore:
     store = FakeStore()
-    model = FakeModel("other")
     message = incoming_message(caption, image=PNG_IMAGE)
     await intake.accept_message(
         ChannelName.SIMULATOR, "grp_test", message, store, max_characters=100, max_image_bytes=100
     )
+    return store
 
+
+@pytest.mark.parametrize("caption", ["", "See this"])
+async def test_image_is_sorted_and_looked_up_by_what_it_shows(caption: str) -> None:
+    store = await store_with_image(caption)
+    model = FakeModel("issue", "1", description="The login page\nshows error 500")
+
+    await process(store, model, FakeSource([LOGIN_ISSUE]))
+
+    sorted_text, matched_text = model.texts
+    assert sorted_text == f"{caption} [photo: The login page shows error 500]".strip()
+    assert sorted_text in matched_text
+    assert store.outcomes["msg_m1"].known_issue_id == LOGIN_ISSUE.known_issue_id
+
+
+async def test_reply_to_an_image_is_read_with_what_the_image_shows() -> None:
+    store = await store_with_image()
+    model = FakeModel("other", description="The login page shows error 500")
+    await process(store, model)
+    reply = incoming_message("Same here", channel_message_id="m2", reply_to_message_id="msg_m1")
+    await intake.accept_message(
+        ChannelName.SIMULATOR, "grp_test", reply, store, max_characters=100, max_image_bytes=100
+    )
+
+    await process(store, model)
+
+    assert "Asha: [photo: The login page shows error 500]\n" in model.texts[-1]
+    assert model.images == [PNG_IMAGE]
+
+
+async def test_image_is_looked_at_once_when_sorting_is_tried_again() -> None:
+    store = await store_with_image()
+    model = FakeModel(NO_ANSWER, "other")
+
+    assert await process(store, model) is FlowResult.FAILED
     assert await process(store, model) is FlowResult.FINISHED
 
-    label = MessageLabel.OTHER if is_sorted else None
-    assert store.outcomes["msg_m1"] == MessageOutcome(label=label, needs_person=not is_sorted)
-    assert len(model.texts) == is_sorted
+    assert model.images == [PNG_IMAGE]
+    assert store.outcomes["msg_m1"].label is MessageLabel.OTHER
+
+
+@pytest.mark.parametrize("description", [NO_ANSWER, " "], ids=["no answer", "nothing said"])
+async def test_image_that_nobody_can_describe_is_flagged_after_the_last_attempt(
+    description: str | RetryableError,
+) -> None:
+    store = await store_with_image("See this")
+    model = FakeModel("issue", description=description)
+
+    for _ in range(MAX_ATTEMPTS - 1):
+        assert await process(store, model) is FlowResult.FAILED
+    assert store.outcomes == {}
+    await process(store, model)
+
+    assert store.outcomes["msg_m1"] == MessageOutcome(label=None, needs_person=True)
+    assert model.texts == []
 
 
 @pytest.mark.parametrize(

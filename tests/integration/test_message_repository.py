@@ -148,6 +148,21 @@ async def test_image_is_saved_once_and_shown_in_its_own_group_only(
     assert await image_in(other) is None
 
 
+async def test_what_an_image_shows_is_kept_for_the_replies_to_it(
+    repository: MessageRepository,
+) -> None:
+    group = await saved_group(repository)
+    message = await repository.save_message(
+        group, incoming_message("", image=PNG_IMAGE), gets_reply=True
+    )
+    assert message.image_description is None
+
+    await repository.save_image_description(message, "An error page")
+
+    found = await repository.find_message(group.tenant_id, group.group_id, message.message_id)
+    assert found == message.model_copy(update={"image_description": "An error page"})
+
+
 async def test_group_never_shows_another_clients_messages(repository: MessageRepository) -> None:
     group = await saved_group(repository)
     other_group = await saved_group(repository)

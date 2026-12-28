@@ -88,9 +88,13 @@ LOGIN_ISSUE = KnownIssue(
 class FakeModel:
     """Gives fixed answers in order, and repeats the last one. An error is raised instead."""
 
-    def __init__(self, *answers: str | RetryableError) -> None:
+    def __init__(
+        self, *answers: str | RetryableError, description: str | RetryableError = "A made-up page"
+    ) -> None:
         self._answers = list(answers)
+        self._description = description
         self.texts: list[str] = []
+        self.images: list[bytes] = []
 
     async def choose(self, instructions: str, text: str, options: Sequence[str]) -> str:
         self.texts.append(text)
@@ -98,6 +102,12 @@ class FakeModel:
         if isinstance(answer, RetryableError):
             raise answer
         return answer
+
+    async def describe(self, instructions: str, image: bytes) -> str:
+        self.images.append(image)
+        if isinstance(self._description, RetryableError):
+            raise self._description
+        return self._description
 
 
 class FakeSource:
@@ -161,6 +171,10 @@ class FakeStore:
 
     async def find_image(self, tenant_id: str, group_id: str, message_id: str) -> bytes | None:
         return self.images.get(message_id)
+
+    async def save_image_description(self, message: StoredMessage, description: str) -> None:
+        described = message.model_copy(update={"image_description": description})
+        self.messages[self.messages.index(message)] = described
 
     async def next_waiting_message(self) -> StoredMessage | None:
         waiting = [message for message in self.messages if message.message_id not in self.outcomes]

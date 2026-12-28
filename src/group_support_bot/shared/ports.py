@@ -42,6 +42,10 @@ class LanguageModel(Protocol):
         """The one option that fits the text. Raises RetryableError when there is no answer."""
         ...
 
+    async def describe(self, instructions: str, image: bytes) -> str:
+        """What the image shows. Raises RetryableError when there is no answer."""
+        ...
+
 
 class KnownIssueSource(Protocol):
     async def find_known_issues(self, tenant_id: str, text: str) -> list[KnownIssue]:
@@ -74,6 +78,10 @@ class MessageStore(Protocol):
 
     async def find_image(self, tenant_id: str, group_id: str, message_id: str) -> bytes | None:
         """The image of one message of this group."""
+        ...
+
+    async def save_image_description(self, message: StoredMessage, description: str) -> None:
+        """Keeps what the image shows, for another attempt and for the replies to this message."""
         ...
 
     async def next_waiting_message(self) -> StoredMessage | None:

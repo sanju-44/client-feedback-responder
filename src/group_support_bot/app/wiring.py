@@ -40,7 +40,11 @@ def get_model_client() -> httpx.AsyncClient:
 def get_language_model() -> OllamaModel:
     settings = get_settings()
     return OllamaModel(
-        get_model_client(), settings.model_url, settings.model_name, settings.model_context_tokens
+        get_model_client(),
+        settings.model_url,
+        settings.model_name,
+        settings.model_context_tokens,
+        settings.image_description_max_tokens,
     )
 
 

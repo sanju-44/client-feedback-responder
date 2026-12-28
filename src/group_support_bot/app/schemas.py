@@ -66,9 +66,7 @@ class GroupResponse(BaseModel):
 
 
 class MessageResponse(BaseModel):
-    """`label` is empty while a message waits, for the bot's replies, when sorting failed, and for
-    an image without a caption.
-    """
+    """`label` is empty while a message waits, for the bot's replies, and when sorting failed."""
 
     message_id: str
     sender_id: str

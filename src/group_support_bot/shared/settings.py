@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     message_max_characters: PositiveInt = 4096
     message_page_size: PositiveInt = 100
     image_max_bytes: PositiveInt = 5_242_880  # 5 MB, as in WhatsApp
+    # The model's words about one image. What it says beyond this is cut off.
+    image_description_max_tokens: PositiveInt = 160
 
     # What the model sees of the messages that a reply answers.
     thread_max_messages: PositiveInt = 5

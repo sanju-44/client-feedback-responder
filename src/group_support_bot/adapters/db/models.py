@@ -89,6 +89,7 @@ class MessageRow(Base):
     sender_name: Mapped[str]
     text: Mapped[str]
     has_image: Mapped[bool] = mapped_column(server_default=false())
+    image_description: Mapped[str | None]
     sent_at: Mapped[datetime]
     created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
     is_from_bot: Mapped[bool]
