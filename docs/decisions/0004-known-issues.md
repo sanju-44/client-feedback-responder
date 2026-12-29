@@ -11,7 +11,7 @@ Date: 2026-12-28. Status: accepted.
 - **The MCP server has a database login of its own** that can read `known_issues` and nothing else.
 - **A person never gets the same solution twice within `SUPPORT_REPEATED_SOLUTION_DAYS`.** The second report goes to a person.
 - **When the lookup fails, the message is noted and flagged at once.** It is not tried again: the sender should not wait, and a person looks anyway.
-- **The model stays in memory** (`OLLAMA_KEEP_ALIVE`). It uses about 6 GB, but loading it again took 95 seconds on a laptop that was short of memory.
+- **The model stays in memory** (`OLLAMA_KEEP_ALIVE`). It uses about 6 GB, but loading it again took 95 seconds on a laptop that was short of memory. Since 2026-12-29, earlier prompts may take 1 GB on top instead of 8, and all of it together about 5 GB. The model still reuses its instructions for every message, so this costs no time.
 
 ## Why
 

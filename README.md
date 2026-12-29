@@ -57,7 +57,7 @@ When no known issue matches, the bot also looks in the demo client's code, the J
 
 The bot answers from the known issues in `deploy/local/demo-known-issues.json`. Change them and run `make demo` again. For a real client, keep the list in `data/` and run `make known-issues known_issues=data/known-issues.json`; its `tenant_id` must be the one in the group's file. The client reads the solutions as they are, so keep internal details out.
 
-The model stays in memory and uses about 6 GB while the stack runs. `make down` frees it. With `GPU=windows`, Ollama frees it after five quiet minutes, and the next message waits about 15 seconds longer.
+The model stays in memory and uses about 5 GB while the stack runs. `make down` frees it. With `GPU=windows`, Ollama frees it after five quiet minutes, and the next message waits about 15 seconds longer.
 
 For real WhatsApp messages, follow `docs/whatsapp-setup.md`.
 
