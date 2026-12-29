@@ -5,7 +5,6 @@ from mcp.server.mcpserver import Context, MCPServer
 
 from group_support_bot.adapters import mcp_tool_server
 from group_support_bot.adapters.mcp_tool_server import McpToolServer
-from group_support_bot.shared.contracts import CodeFile
 from group_support_bot.shared.errors import ReasonCode, RetryableError
 from tests.unit.fakes import LOGIN_ISSUE
 
@@ -26,8 +25,8 @@ def tool_server_answering(monkeypatch: pytest.MonkeyPatch, answer: Any) -> McpTo
         return {"result": answer}
 
     @server.tool()
-    async def find_code_files(words: str, context: Context) -> dict[str, Any]:
-        assert words == "delivery"
+    async def find_code_files(words: str, max_files: int, context: Context) -> dict[str, Any]:
+        assert (words, max_files) == ("delivery", 4)
         return await find_known_issues("", context)
 
     @server.tool()
@@ -74,10 +73,8 @@ async def test_unreachable_tool_server_can_be_tried_again() -> None:
 async def test_code_files_and_their_code_are_read_from_the_tools(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    file = CodeFile(file_name="Fee.java", summary="The delivery fee.", matching_line="class Fee {}")
-
-    searching = tool_server_answering(monkeypatch, [file.model_dump()])
-    assert await searching.find_code_files("ten_test", "delivery") == [file]
+    searching = tool_server_answering(monkeypatch, ["Fee.java"])
+    assert await searching.find_code_files("ten_test", "delivery", 4) == ["Fee.java"]
     monkeypatch.undo()
     reading = tool_server_answering(monkeypatch, "class Fee {}")
     code = await reading.read_code_file("ten_test", "Fee.java", "delivery", 100)

@@ -128,16 +128,6 @@ class KnownIssue(_Contract):
     solution: str
 
 
-class CodeFile(_Contract):
-    """A file of a client's program that a search found: in one line what it is for, and its line
-    that matches the search best.
-    """
-
-    file_name: str
-    summary: str
-    matching_line: str
-
-
 class MessageOutcome(_Contract):
     """How a message ended. No label means that the model could not sort it. `needs_code_check` is
     for an issue that no known issue matches. `solved_message_ids` are the issues that this message

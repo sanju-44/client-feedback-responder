@@ -4,6 +4,7 @@ Pydantic contracts. Tables are added through migrations (see make migration).
 
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     ARRAY,
     DateTime,
@@ -17,6 +18,9 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+# How many numbers EmbeddingGemma 2 gives for a text.
+_EMBEDDING_DIMENSIONS = 768
 
 # The names in docs/coding-standards.md, given by one rule so that nobody has to type them.
 _NAMING_CONVENTION = {
@@ -80,8 +84,8 @@ class KnownIssueRow(Base):
 
 
 class CodeChunkRow(Base):
-    """The words of one method of a client's program, or of the rest of its file. Written and read
-    by the MCP server. The code itself is not kept here.
+    """One method of a client's program, or the rest of its file: its words and its meaning. Written
+    and read by the MCP server. The code itself is not kept here.
     """
 
     __tablename__ = "code_chunks"
@@ -90,10 +94,13 @@ class CodeChunkRow(Base):
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.tenant_id"), primary_key=True)
     file_name: Mapped[str] = mapped_column(primary_key=True)
     chunk_number: Mapped[int] = mapped_column(primary_key=True)
+    # Of the code and the embedding model, so that only what changed is embedded again.
+    content_hash: Mapped[str | None]
     # Of the file's name and the chunk, each word once.
     words: Mapped[list[str]] = mapped_column(ARRAY(String))
     # Of the file's name alone: they count more.
     name_words: Mapped[list[str]] = mapped_column(ARRAY(String))
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(_EMBEDDING_DIMENSIONS))
 
 
 class MessageRow(Base):

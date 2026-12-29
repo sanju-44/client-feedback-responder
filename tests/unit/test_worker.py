@@ -104,7 +104,7 @@ async def test_code_is_checked_only_when_no_message_waits() -> None:
     for _ in range(2):
         await work_once(store, FakeModel("issue"), FakeSource(), code, None, settings)
         assert code.opened == []
-    pause = await work_once(store, FakeModel("1", "yes"), FakeSource(), code, None, settings)
+    pause = await work_once(store, FakeModel("yes"), FakeSource(), code, None, settings)
 
     assert pause == 0
     assert code.opened == ["Fee.java"]

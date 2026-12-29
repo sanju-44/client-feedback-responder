@@ -14,3 +14,7 @@ services:
 
   whatsapp:
     environment: *model-on-windows
+
+  mcp:
+    environment:
+      TOOLS_EMBEDDING_MODEL_URL: http://host.docker.internal:11434

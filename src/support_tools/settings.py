@@ -17,14 +17,21 @@ class ToolServerSettings(BaseSettings):
     # in someone's browser from reaching the tools (DNS rebinding).
     allowed_hosts: list[str] = ["localhost:*", "127.0.0.1:*"]
 
-    # A login that may read the known issues and nothing else.
+    # A login that may read the known issues, and read and write the index of the code.
     database_url: str
     database_timeout_seconds: PositiveFloat = 5
     known_issue_limit: PositiveInt = 10
 
     # Where the code of each client's program is. A client that is not in it has no code to look at.
     code_folder_by_tenant: dict[str, DirectoryPath] = {}
-    code_file_limit: PositiveInt = 8
+    # A longer method becomes several chunks, so that each fits into the embedding model's context.
+    code_chunk_max_characters: PositiveInt = 4000
+
+    # The model that finds code by its meaning, served by Ollama.
+    embedding_model_url: str
+    embedding_model_name: str
+    embedding_context_tokens: PositiveInt = 2048
+    embedding_timeout_seconds: PositiveFloat = 60
 
 
 @lru_cache

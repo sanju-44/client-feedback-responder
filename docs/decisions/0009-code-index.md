@@ -1,6 +1,6 @@
 # 0009: An index of the client's code
 
-Date: 2026-12-29. Status: accepted. Changes the search of decision 0008.
+Date: 2026-12-29. Status: accepted. Changes the search of decision 0008. Decision 0010 adds the search by meaning.
 
 ## Decision
 
@@ -10,7 +10,6 @@ Date: 2026-12-29. Status: accepted. Changes the search of decision 0008.
 - **`make code-index` updates it**, and `make demo` runs that. Only files that changed are written again. Code that is not in the index counts as no code, so that the note is missing instead of wrong.
 - **The search uses the report's own words** beside those of the model.
 - **Of a file longer than `SUPPORT_CODE_FILE_MAX_CHARACTERS`, the model sees what is around the methods, and the methods that share the most words with the report.** Before, it saw the beginning of the file.
-- **No search by meaning yet.** It needs an embedding model. The person chose EmbeddingGemma 2, which comes as a step of its own.
 
 ## Why
 

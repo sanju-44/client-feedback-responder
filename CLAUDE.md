@@ -1,6 +1,6 @@
 # group-support-bot
 
-Reads a group chat shared by a client and our team, saves every message, and replies only to issues from listed members. A local model (Qwen 3.5 4B) sorts and answers; an MCP server gives it the data. Messages come from a simulated group or from WhatsApp; other sources may follow. The full specification is `docs/spec.md`. How code is written is `docs/coding-standards.md`, included below.
+Reads a group chat shared by a client and our team, saves every message, and replies only to issues from listed members. A local model (Qwen 3.5 4B) sorts and answers, and a second one (EmbeddingGemma 2) finds code by its meaning; an MCP server gives it the data. Messages come from a simulated group or from WhatsApp; other sources may follow. The full specification is `docs/spec.md`. How code is written is `docs/coding-standards.md`, included below.
 
 These rules apply to every task in this repository: features, fixes, refactors, analysis and questions. They apply whether or not a skill is used.
 
@@ -10,7 +10,7 @@ These rules apply to every task in this repository: features, fixes, refactors, 
 | --- | --- |
 | `make setup` | First time: `.env`, dependencies, git hooks |
 | `make up` / `make down` | Start or stop the local stack (bot, MCP server, model server, Postgres). `make up GPU=1` uses an NVIDIA card, `make up GPU=windows` uses Ollama on Windows |
-| `make model` | Download the model, once |
+| `make model` | Download the two models, once |
 | `make demo` | Create or update the simulated group, its known issues and the index of its code; the page is http://localhost:8000/simulator |
 | `make known-issues known_issues=<file>` | Replace a client's known issues |
 | `make code-index` | Update the index of the clients' code, after that code changed |

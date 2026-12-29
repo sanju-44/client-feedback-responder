@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 import structlog
 from mcp import Client
@@ -10,7 +11,6 @@ from sqlalchemy.exc import OperationalError
 from starlette.testclient import TestClient
 
 from group_support_bot.shared.contracts import KnownIssue
-from support_tools.clients.code_index import FoundFiles
 from support_tools.clients.code_reader import CodeReader
 from support_tools.server import create_app
 from support_tools.settings import get_tool_server_settings
@@ -38,6 +38,8 @@ class BrokenSearch:
 def tool_server_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("TOOLS_ALLOWED_HOSTS", '["mcp:*"]')
     monkeypatch.setenv("TOOLS_DATABASE_URL", "postgresql+asyncpg://nobody:wrong@127.0.0.1:1/none")
+    monkeypatch.setenv("TOOLS_EMBEDDING_MODEL_URL", "http://127.0.0.1:1")
+    monkeypatch.setenv("TOOLS_EMBEDDING_MODEL_NAME", "test-model")
     get_tool_server_settings.cache_clear()
     yield
     get_tool_server_settings.cache_clear()
@@ -114,15 +116,13 @@ async def test_unreachable_database_is_an_error_that_quotes_nothing(
 
 
 class FakeIndex:
-    """Finds the same files for every word, each word telling as much as another."""
+    """Finds the same files for every question."""
 
     def __init__(self, *file_names: str) -> None:
         self._file_names = file_names
 
-    async def find(self, tenant_id: str, words: set[str], limit: int) -> FoundFiles | None:
-        if not self._file_names:
-            return None
-        return FoundFiles(list(self._file_names[:limit]), dict.fromkeys(words, 1.0))
+    async def find(self, tenant_id: str, question: str, limit: int) -> list[str] | None:
+        return list(self._file_names[:limit]) or None
 
 
 @pytest.fixture
@@ -131,27 +131,22 @@ def program(tmp_path: Path) -> Path:
     (tmp_path / "secret.java").write_text("a private value", encoding="utf-8")
     folder = tmp_path / "program"
     (folder / "delivery").mkdir(parents=True)
-    (folder / "delivery" / "Fee.java").write_text(
-        "package delivery;\n\n/** The delivery fee. */\nclass Fee {\n  int limit = 5;\n}",
-        encoding="utf-8",
-    )
-    (folder / "Main.java").write_text(
-        "/**\n * Prices an order.\n * More.\n */\nclass Main { void a() {} }", encoding="utf-8"
-    )
+    (folder / "delivery" / "Fee.java").write_text("class Fee {}", encoding="utf-8")
+    (folder / "Main.java").write_text("class Main { void a() {} }", encoding="utf-8")
     (folder / "Plain.java").write_text("class Plain {}", encoding="utf-8")
     (folder / "notes.txt").write_text("a private value", encoding="utf-8")
     return folder
 
 
-def code_reader(program: Path, *found: str, limit: int = 8) -> CodeReader:
-    return CodeReader({"ten_test": program}, FakeIndex(*found), limit)
+def code_reader(program: Path, *found: str) -> CodeReader:
+    return CodeReader({"ten_test": program}, FakeIndex(*found))
 
 
 class BrokenIndex:
     def __init__(self, error: Exception) -> None:
         self._error = error
 
-    async def find(self, tenant_id: str, words: set[str], limit: int) -> FoundFiles | None:
+    async def find(self, tenant_id: str, question: str, limit: int) -> list[str] | None:
         raise self._error
 
 
@@ -165,34 +160,28 @@ async def call_code_tool(
         return answer.is_error, answer.structured_content
 
 
-async def test_found_code_files_show_what_they_are_for_and_their_matching_line(
-    program: Path,
-) -> None:
-    code = code_reader(program, "delivery/Fee.java", "Main.java", "Plain.java", limit=2)
+async def test_code_files_are_found_in_the_order_of_the_index(program: Path) -> None:
+    code = code_reader(program, "Plain.java", "delivery/Fee.java", "Main.java")
 
-    answer = await call_code_tool(code, "find_code_files", {"words": "limits"})
+    answer = await call_code_tool(code, "find_code_files", {"words": "limits", "max_files": 2})
 
-    fee = {
-        "file_name": "delivery/Fee.java",
-        "summary": "The delivery fee.",
-        "matching_line": "int limit = 5;",
-    }
-    main = {"file_name": "Main.java", "summary": "Prices an order.", "matching_line": "/**"}
-    assert answer == (False, {"result": [fee, main]})
+    assert answer == (False, {"result": ["Plain.java", "delivery/Fee.java"]})
 
 
 async def test_file_that_is_gone_since_the_index_was_made_is_not_found(program: Path) -> None:
     code = code_reader(program, "Gone.java", "Plain.java")
 
-    _, answer = await call_code_tool(code, "find_code_files", {"words": "limits"})
+    answer = await call_code_tool(code, "find_code_files", {"words": "limits", "max_files": 2})
 
-    assert [file["file_name"] for file in answer["result"]] == ["Plain.java"]
+    assert answer == (False, {"result": ["Plain.java"]})
 
 
 async def test_client_without_a_folder_has_no_code(program: Path) -> None:
     code = code_reader(program, "Plain.java")
 
-    answer = await call_code_tool(code, "find_code_files", {"words": "delivery"}, "ten_other")
+    answer = await call_code_tool(
+        code, "find_code_files", {"words": "delivery", "max_files": 2}, "ten_other"
+    )
 
     assert answer == (False, {"result": None})
 
@@ -200,7 +189,9 @@ async def test_client_without_a_folder_has_no_code(program: Path) -> None:
 async def test_code_that_is_not_in_the_index_is_no_code_and_is_logged(
     program: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    answer = await call_code_tool(code_reader(program), "find_code_files", {"words": "private"})
+    answer = await call_code_tool(
+        code_reader(program), "find_code_files", {"words": "private", "max_files": 2}
+    )
 
     assert answer == (False, {"result": None})
     captured = capfd.readouterr()
@@ -248,14 +239,15 @@ async def test_longer_file_is_shortened(program: Path) -> None:
     [
         PermissionError("a private value"),
         OperationalError("SELECT", {}, Exception("a private value")),
+        httpx.ConnectError("a private value"),
     ],
 )
 async def test_unreadable_code_is_an_error_that_quotes_nothing(
     program: Path, error: Exception, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    code = CodeReader({"ten_test": program}, BrokenIndex(error), 8)
+    code = CodeReader({"ten_test": program}, BrokenIndex(error))
 
-    is_error, _ = await call_code_tool(code, "find_code_files", {"words": "fee"})
+    is_error, _ = await call_code_tool(code, "find_code_files", {"words": "fee", "max_files": 2})
 
     assert is_error
     captured = capfd.readouterr()
@@ -271,6 +263,6 @@ async def test_model_cannot_see_or_set_the_client_of_the_code(program: Path) -> 
 
     inputs_by_tool = {tool.name: list(tool.input_schema.get("properties", {})) for tool in tools}
     assert inputs_by_tool == {
-        "find_code_files": ["words"],
+        "find_code_files": ["words", "max_files"],
         "read_code_file": ["file_name", "words", "max_characters"],
     }

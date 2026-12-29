@@ -10,7 +10,6 @@ from typing import Protocol
 from group_support_bot.shared.contracts import (
     ChannelName,
     ChannelUpdate,
-    CodeFile,
     FailedDelivery,
     Group,
     IncomingMessage,
@@ -61,9 +60,9 @@ class KnownIssueSource(Protocol):
 
 
 class CodeSource(Protocol):
-    async def find_code_files(self, tenant_id: str, words: str) -> list[CodeFile] | None:
-        """Files of this client's program that may be about these words, the likeliest first. None
-        when we have no code of this client.
+    async def find_code_files(self, tenant_id: str, words: str, max_files: int) -> list[str] | None:
+        """The names of files of this client's program that may be about these words, the likeliest
+        first. None when we have no code of this client.
         """
         ...
 

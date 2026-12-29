@@ -1,6 +1,6 @@
 import pytest
 
-from support_tools.clients.java_code import shorten_code, split_code
+from support_tools.clients.java_code import shorten_code, split_code, split_long
 
 FIELDS = "/** Prices. */\nclass Prices {\n  static final int MOST = 9;\n}"
 TAX = '/** The tax. */\n  int tax() {\n    return "}".length();\n  }'
@@ -52,6 +52,19 @@ def test_very_deep_code_is_split() -> None:
     sum_of_many = " + ".join(["1"] * 5000)
 
     assert len(split_code(f"class A {{ int x = {sum_of_many}; int a() {{ return 1; }} }}")) == 2
+
+
+@pytest.mark.parametrize(
+    ("code", "pieces"),
+    [
+        ("", [""]),
+        ("ab\ncd\n", ["ab\ncd\n"]),
+        ("ab\ncd\ne", ["ab\ncd\n", "e"]),
+        ("ab\na longer line\ncd", ["ab\n", "a longer line\n", "cd"]),
+    ],
+)
+def test_long_code_is_split_between_its_lines(code: str, pieces: list[str]) -> None:
+    assert split_long(code, max_characters=6) == pieces
 
 
 def test_code_exactly_at_the_limit_is_whole() -> None:

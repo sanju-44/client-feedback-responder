@@ -49,3 +49,4 @@ Add one line per dependency added later: date, package, why.
 | 2026-12-29 | langsmith | Comes with langgraph. Named here because our code uses it to switch its reporting off |
 | 2026-12-29 | tree-sitter | Splits code into its methods, see 0009 |
 | 2026-12-29 | tree-sitter-java | What tree-sitter needs to read Java |
+| 2026-12-29 | pgvector | The column type for embeddings, see 0010 |

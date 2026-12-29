@@ -1,6 +1,6 @@
 # Sample code: order pricing
 
-One small service, written three times: it works out what a customer pays for an order. It has no pages, no web API and no database. All products, coupons and tax rates are made up. The bot reads the Java version as the demo client's code, to tell our team whether it explains an issue. It never runs it. It lists each file with the first line of its first `/** */` comment, so keep that line telling what the file is for.
+One small service, written three times: it works out what a customer pays for an order. It has no pages, no web API and no database. All products, coupons and tax rates are made up. The bot reads the Java version as the demo client's code, to tell our team whether it explains an issue. It never runs it. Its search reads the comments too, so keep them telling what the code is for.
 
 | Folder | Language | Run it from that folder |
 | --- | --- | --- |

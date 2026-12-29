@@ -35,8 +35,8 @@ Every setting of the service, as one table. Each environment's configuration is 
 | `SUPPORT_THREAD_MAX_MESSAGES` | whole number above 0 | `5` | Tuning | How many of the messages that a message answers are shown to the model |
 | `SUPPORT_THREAD_MESSAGE_MAX_CHARACTERS` | whole number above 0 | `500` | Tuning | How much of each of them is shown. More needs more of `SUPPORT_MODEL_CONTEXT_TOKENS` |
 | `SUPPORT_REPEATED_SOLUTION_DAYS` | whole number above 0 | `7` | Tuning | A person who reports the same known issue again within this time gets a person, not the same solution |
-| `SUPPORT_CODE_MAX_FILES` | whole number above 0 | `4` | Tuning | How many files of a client's code the model may open for one issue. Each one takes three model calls |
-| `SUPPORT_CODE_FILE_MAX_CHARACTERS` | whole number above 0 | `5000` | Tuning | How much of a file the model sees. Of a longer one, these are the fields and the methods that fit the report best. All opened files together have to fit into `SUPPORT_MODEL_CONTEXT_TOKENS` |
+| `SUPPORT_CODE_MAX_FILES` | whole number above 0 | `4` | Tuning | How many files of a client's code the model reads together. With 6 instead of 4, it overlooked a rule in the one report tried, see decision 0010 |
+| `SUPPORT_CODE_FILE_MAX_CHARACTERS` | whole number above 0 | `5000` | Tuning | How much of a file the model sees. Of a longer one, these are the fields and the methods that fit the report best. All files that it reads together have to fit into `SUPPORT_MODEL_CONTEXT_TOKENS` |
 | `SUPPORT_CODE_EXPLANATION_MAX_TOKENS` | whole number above 0 | `200` | Tuning | Longest explanation for our team, and longest search. What the model writes beyond it is cut off |
 | `SUPPORT_SORTING_MAX_ATTEMPTS` | whole number above 0 | `3` | Tuning | Failed attempts at sorting a message or sending a reply before a person is told |
 | `SUPPORT_SORTING_RETRY_SECONDS` | number above 0 | `10` | Tuning | Wait after a failed attempt |
@@ -58,4 +58,8 @@ It has its own settings, in `src/support_tools/settings.py`, and is not given `.
 | `TOOLS_DATABASE_TIMEOUT_SECONDS` | number above 0 | `5` | Tuning | Longest one connect or one query may take |
 | `TOOLS_KNOWN_ISSUE_LIMIT` | whole number above 0 | `10` | Tuning | How many known issues the model may choose from. More makes a reply slower |
 | `TOOLS_CODE_FOLDER_BY_TENANT` | JSON object | `{}` | Every environment with a client's code | Where the Java code of each client is, such as `{"ten_demo": "/code/java"}`. `make code-index` puts it into the index. The server does not start when a folder is missing. A client that is not listed gets no code check |
-| `TOOLS_CODE_FILE_LIMIT` | whole number above 0 | `8` | Tuning | How many files one search in the code finds. More makes the model slower and picks harder |
+| `TOOLS_CODE_CHUNK_MAX_CHARACTERS` | whole number above 0 | `4000` | Tuning | Longest piece of code that gets one embedding. A longer method becomes several. It has to fit into `TOOLS_EMBEDDING_CONTEXT_TOKENS` |
+| `TOOLS_EMBEDDING_MODEL_URL` | text | none | Every environment | Address of the server of the embedding model (Ollama), without a closing slash |
+| `TOOLS_EMBEDDING_MODEL_NAME` | text | none | Every environment | The model that finds code by its meaning. `make model` downloads the one in the compose file. Another one may need a migration, see decision 0010 |
+| `TOOLS_EMBEDDING_CONTEXT_TOKENS` | whole number above 0 | `2048` | Tuning | How much this model reads at once. What is beyond it is left out |
+| `TOOLS_EMBEDDING_TIMEOUT_SECONDS` | number above 0 | `60` | Tuning | Longest one call of this model may take. The bot waits for a search at most `SUPPORT_TOOL_TIMEOUT_SECONDS` |

@@ -12,6 +12,7 @@ from group_support_bot.shared.settings import LogLevel
 from support_tools.clients.code_index import CodeIndex
 from support_tools.clients.code_reader import split_files
 from support_tools.clients.database import create_engine
+from support_tools.clients.embedding_model import create_embedding_model
 from support_tools.settings import get_tool_server_settings
 
 
@@ -19,9 +20,11 @@ async def index_code() -> None:
     """The index of each client becomes that of the code in its folder."""
     settings = get_tool_server_settings()
     engine = create_engine(settings.database_url)
+    index = CodeIndex(engine, create_embedding_model(settings))
     try:
         for tenant_id, folder in settings.code_folder_by_tenant.items():
-            changed_count = await CodeIndex(engine).update(tenant_id, split_files(folder))
+            files = split_files(folder, settings.code_chunk_max_characters)
+            changed_count = await index.update(tenant_id, files)
             structlog.get_logger().info(
                 LogEvent.CODE_INDEXED, tenant_id=tenant_id, changed_file_count=changed_count
             )

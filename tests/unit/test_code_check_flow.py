@@ -41,7 +41,7 @@ async def sorted_store(
 async def test_issue_without_a_known_issue_is_answered_first_and_then_checked() -> None:
     store = await sorted_store("issue", "none")
     reply_text = store.outcomes["msg_m1"].reply_text
-    model = FakeModel("1", "yes")
+    model = FakeModel("yes")
 
     result = await check_next_code(store, FakeCode(PROGRAM), model, get_settings())
 
@@ -50,7 +50,7 @@ async def test_issue_without_a_known_issue_is_answered_first_and_then_checked() 
     assert message.code_finding == "Delivery is free from 100 euros.\n\nFiles read: Fee.java"
     assert reply_text is not None
     assert "100 euros" not in reply_text
-    assert "I paid for the delivery" in model.texts[0]
+    assert "I paid for the delivery" in model.writing_texts[0]
     assert (
         await check_next_code(store, FakeCode(PROGRAM), model, get_settings())
         is FlowResult.NOTHING_WAITING
@@ -72,7 +72,7 @@ async def test_every_other_message_is_not_checked(
     store = await sorted_store(*answers, sender_id=sender_id)
     code = FakeCode(PROGRAM)
 
-    result = await check_next_code(store, code, FakeModel("1", "yes"), get_settings())
+    result = await check_next_code(store, code, FakeModel("yes"), get_settings())
 
     assert result is FlowResult.NOTHING_WAITING
     assert code.opened == []
@@ -81,7 +81,7 @@ async def test_every_other_message_is_not_checked(
 @pytest.mark.parametrize(
     ("code", "model"),
     [
-        (FakeCode(PROGRAM, error=NO_ANSWER), FakeModel("1")),
+        (FakeCode(PROGRAM, error=NO_ANSWER), FakeModel("yes")),
         (FakeCode(PROGRAM), FakeModel(NO_ANSWER)),
     ],
 )

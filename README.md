@@ -23,7 +23,7 @@ Needs Docker Desktop, [uv](https://docs.astral.sh/uv/) and `make`. On Windows, u
 ```bash
 make setup     # once: .env, virtual environment and dependencies, git hooks
 make up        # bot, MCP server, model server, Postgres
-make model     # once: downloads the model (3.3 GB)
+make model     # once: downloads the two models (3.6 GB)
 make demo      # once: creates the simulated group, its known issues and the index of its code
 make check     # lint, types, import rules, unit tests
 make it        # integration tests against the stack
@@ -43,7 +43,7 @@ The first `make up` downloads several GB of images. The model runs on the proces
 1. For a chip that is built into the processor, set the Windows environment variable `OLLAMA_IGPU_ENABLE` to `1`. Ollama ignores the chip without it. If Ollama is running, quit it.
 2. Run `make up GPU=windows`.
 3. Start Ollama. It has to run whenever the bot does.
-4. Once: `make model GPU=windows` downloads the model into this Ollama.
+4. Once: `make model GPU=windows` downloads the models into this Ollama.
 
 When the bot has sorted a message, `ollama ps` shows `100% GPU`. Add `GPU=windows` to `make whatsapp` too. To go back to the processor, quit Ollama and run `make up`: both answer on port 11434, so only one can run.
 
@@ -53,11 +53,11 @@ Open http://localhost:8000/simulator, choose who you are and write a message. Th
 
 Who gets replies is set in `deploy/local/demo-group.json` with `gets_reply`. Change it, then run `make demo` again. Use made-up names only: the file is in git.
 
-When no known issue matches, the bot also looks in the demo client's code, the Java version in `sample-code/`. After one to five minutes, a note for our team appears below the message: whether the code explains it, and why. Take the reason as a hint: fewer than half of them were right when we tried it. Try “An order of 1000 pens is refused, why?”. After a change in that code, run `make code-index`.
+When no known issue matches, the bot also looks in the demo client's code, the Java version in `sample-code/`. After one to two minutes, a note for our team appears below the message: whether the code explains it, and why. Take the reason as a hint: about half of them were right when we tried it. Try “An order of 1000 pens is refused, why?”. After a change in that code, run `make code-index`.
 
 The bot answers from the known issues in `deploy/local/demo-known-issues.json`. Change them and run `make demo` again. For a real client, keep the list in `data/` and run `make known-issues known_issues=data/known-issues.json`; its `tenant_id` must be the one in the group's file. The client reads the solutions as they are, so keep internal details out.
 
-The model stays in memory and uses about 5 GB while the stack runs. `make down` frees it. With `GPU=windows`, Ollama frees it after five quiet minutes, and the next message waits about 15 seconds longer.
+The models stay in memory and use about 6 GB while the stack runs. `make down` frees it. With `GPU=windows`, Ollama frees it after five quiet minutes, and the next message waits about 15 seconds longer.
 
 For real WhatsApp messages, follow `docs/whatsapp-setup.md`.
 

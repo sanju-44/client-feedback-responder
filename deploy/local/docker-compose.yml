@@ -4,7 +4,8 @@ name: group-support-bot
 
 services:
   postgres:
-    image: postgres:16-alpine
+    # Postgres with pgvector, which compares embeddings.
+    image: pgvector/pgvector:0.8.7-pg16
     environment:
       POSTGRES_DB: group_support_bot
       POSTGRES_USER: group_support_bot
@@ -40,6 +41,8 @@ services:
     environment:
       TOOLS_ALLOWED_HOSTS: '["mcp:*", "localhost:*", "127.0.0.1:*"]'
       TOOLS_DATABASE_URL: postgresql+asyncpg://support_tools:support-tools-local@postgres:5432/group_support_bot
+      TOOLS_EMBEDDING_MODEL_URL: http://ollama:11434
+      TOOLS_EMBEDDING_MODEL_NAME: embeddinggemma-2:270m-q8_0-text
       # The demo client's program: the made-up Java sample.
       TOOLS_CODE_FOLDER_BY_TENANT: '{"ten_demo": "/code/java"}'
     volumes: [./sample-code/java:/code/java:ro]

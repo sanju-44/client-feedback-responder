@@ -9,7 +9,7 @@ from mcp import Client, MCPError
 from mcp.types import RequestParamsMeta
 from pydantic import BaseModel, ValidationError
 
-from group_support_bot.shared.contracts import CodeFile, KnownIssue
+from group_support_bot.shared.contracts import KnownIssue
 from group_support_bot.shared.errors import ReasonCode, RetryableError
 
 
@@ -18,7 +18,7 @@ class _KnownIssueAnswer(BaseModel):
 
 
 class _CodeFilesAnswer(BaseModel):
-    result: list[CodeFile] | None
+    result: list[str] | None
 
 
 class _CodeAnswer(BaseModel):
@@ -41,9 +41,9 @@ class McpToolServer:
         )
         return answer.result
 
-    async def find_code_files(self, tenant_id: str, words: str) -> list[CodeFile] | None:
-        """Files of this client's program that may be about these words. None when it has none."""
-        inputs = {"words": words}
+    async def find_code_files(self, tenant_id: str, words: str, max_files: int) -> list[str] | None:
+        """The names of files that may be about these words. None when the client has no code."""
+        inputs: dict[str, str | int] = {"words": words, "max_files": max_files}
         return (await self._call("find_code_files", inputs, tenant_id, _CodeFilesAnswer)).result
 
     async def read_code_file(

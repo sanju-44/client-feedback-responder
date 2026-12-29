@@ -45,12 +45,21 @@ def split_code(code: str) -> list[str]:
         methods.append(source[start:end].decode())
         position = end
     around += source[position:]
-    return [_BLANK_LINES.sub("\n", leave_out_imports(around.decode())).strip(), *methods]
+    return [
+        _BLANK_LINES.sub("\n", _LINES_ABOUT_OTHER_FILES.sub("", around.decode())).strip(),
+        *methods,
+    ]
 
 
-def leave_out_imports(code: str) -> str:
-    """The code without the lines that only name packages."""
-    return _LINES_ABOUT_OTHER_FILES.sub("", code)
+def split_long(code: str, max_characters: int) -> list[str]:
+    """The code in pieces of whole lines, each at most that long. A longer line stays as it is."""
+    pieces, piece = [], ""
+    for line in code.splitlines(keepends=True):
+        if piece and len(piece) + len(line) > max_characters:
+            pieces.append(piece)
+            piece = ""
+        piece += line
+    return [*pieces, piece]
 
 
 def words_in(text: str) -> set[str]:

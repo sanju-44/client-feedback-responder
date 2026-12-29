@@ -69,14 +69,14 @@ async def test_running_tool_server_answers_the_bot() -> None:
 async def test_running_tool_server_shows_code_to_its_own_client_only() -> None:
     tool_server = wiring.get_known_issue_source()
 
-    found_files = await tool_server.find_code_files("ten_demo", "delivery fee")
+    found_files = await tool_server.find_code_files("ten_demo", "delivery fee", 4)
 
     assert found_files is not None
-    assert found_files[0].file_name == "pricing/delivery/DeliveryFee.java"
+    assert found_files[0] == "pricing/delivery/DeliveryFee.java"
     assert "class DeliveryFee" in await tool_server.read_code_file(
         "ten_demo", "pricing/delivery/DeliveryFee.java", "delivery fee", 5000
     )
-    assert await tool_server.find_code_files("ten_nobody", "delivery fee") is None
+    assert await tool_server.find_code_files("ten_nobody", "delivery fee", 4) is None
 
 
 async def test_tool_servers_login_cannot_read_or_change_anything_else() -> None:

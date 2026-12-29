@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 
 from group_support_bot.shared.contracts import (
     ChannelName,
-    CodeFile,
     FailedDelivery,
     Group,
     GroupMember,
@@ -93,21 +92,18 @@ class FakeModel:
         self,
         *answers: str | RetryableError,
         description: str | RetryableError = "A made-up page",
-        written: str = "Delivery is free from 100 euros.",
+        written: Sequence[str | RetryableError] = ("Delivery is free from 100 euros.",),
     ) -> None:
         self._answers = list(answers)
         self._description = description
-        self._written = written
+        self._written = list(written)
         self.texts: list[str] = []
         self.writing_texts: list[str] = []
         self.images: list[bytes] = []
 
     async def choose(self, instructions: str, text: str, options: Sequence[str]) -> str:
         self.texts.append(text)
-        answer = self._answers.pop(0) if len(self._answers) > 1 else self._answers[0]
-        if isinstance(answer, RetryableError):
-            raise answer
-        return answer
+        return self._next(self._answers)
 
     async def describe(self, instructions: str, image: bytes) -> str:
         self.images.append(image)
@@ -117,7 +113,13 @@ class FakeModel:
 
     async def write(self, instructions: str, text: str, max_tokens: int) -> str:
         self.writing_texts.append(text)
-        return self._written
+        return self._next(self._written)
+
+    def _next(self, answers: list[str | RetryableError]) -> str:
+        answer = answers.pop(0) if len(answers) > 1 else answers[0]
+        if isinstance(answer, RetryableError):
+            raise answer
+        return answer
 
 
 class FakeSource:
@@ -149,17 +151,14 @@ class FakeCode:
         self.asked_words: list[str] = []
         self.asked_characters: set[int] = set()
 
-    async def find_code_files(self, tenant_id: str, words: str) -> list[CodeFile] | None:
-        """Every file, whatever the words are."""
+    async def find_code_files(self, tenant_id: str, words: str, max_files: int) -> list[str] | None:
+        """The first files, whatever the words are."""
         self.asked_words.append(words)
         if self._error is not None:
             raise self._error
         if tenant_id != "ten_test":
             return None
-        return [
-            CodeFile(file_name=name, summary=f"About {name}", matching_line=code)
-            for name, code in self._code_by_name.items()
-        ]
+        return list(self._code_by_name)[:max_files]
 
     async def read_code_file(
         self, tenant_id: str, file_name: str, words: str, max_characters: int

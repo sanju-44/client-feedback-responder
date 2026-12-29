@@ -42,8 +42,9 @@ up: ## Start the local stack (bot, MCP server, model server, Postgres)
 	BUILDX_BAKE_ENTITLEMENTS_FS=0 $(COMPOSE) up -d --build --wait
 	@$(TOOLS_ROLE)
 
-model: ## Download the model, once (needs `make up`)
+model: ## Download the two models, once (needs `make up`)
 	@. ./.env && $(OLLAMA) pull "$$SUPPORT_MODEL_NAME"
+	@$(OLLAMA) pull "$$($(COMPOSE) exec -T mcp printenv TOOLS_EMBEDDING_MODEL_NAME)"
 
 demo: ## Create or update the simulated group (needs `make up`)
 	uv run python -m group_support_bot.app.load_group deploy/local/demo-group.json
@@ -134,7 +135,7 @@ smoke: ## Run the Postman collection against the local API (needs `make up`)
 		run group-support-bot.postman_collection.json -e local.postman_environment.json \
 		--env-var baseUrl=http://api:8000
 
-evaluate: ## Score the model on made-up messages, about 50 minutes on a processor (needs `make up` and `make model`)
+evaluate: ## Score the model on made-up messages, about 40 minutes on a processor (needs `make up` and `make model`)
 	uv run python evaluation/score_triage.py
 	uv run python evaluation/score_lookup.py
 	uv run python evaluation/score_code.py

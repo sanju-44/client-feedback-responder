@@ -14,6 +14,7 @@ from group_support_bot.shared.settings import LogLevel
 from support_tools.clients.code_index import CodeIndex
 from support_tools.clients.code_reader import CodeReader
 from support_tools.clients.database import create_engine
+from support_tools.clients.embedding_model import create_embedding_model
 from support_tools.clients.known_issue_reader import KnownIssueReader
 from support_tools.settings import get_tool_server_settings
 from support_tools.tools.code_files import register_code_files
@@ -34,10 +35,8 @@ def create_app(search: KnownIssueSearch | None = None) -> Starlette:
     server.custom_route("/healthz", methods=["GET"])(healthz)
     engine = create_engine(settings.database_url, settings.database_timeout_seconds)
     register_known_issues(server, search or KnownIssueReader(engine, settings.known_issue_limit))
-    register_code_files(
-        server,
-        CodeReader(settings.code_folder_by_tenant, CodeIndex(engine), settings.code_file_limit),
-    )
+    index = CodeIndex(engine, create_embedding_model(settings))
+    register_code_files(server, CodeReader(settings.code_folder_by_tenant, index))
     return server.streamable_http_app(
         stateless_http=True,
         transport_security=TransportSecuritySettings(allowed_hosts=settings.allowed_hosts),
