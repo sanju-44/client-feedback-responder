@@ -1,4 +1,4 @@
-"""Accepts messages from any chat channel and shows what was saved."""
+"""Accepts messages from any chat channel, and shows or deletes what was saved."""
 
 from group_support_bot.domain.image_rules import image_type_of
 from group_support_bot.shared.contracts import (
@@ -45,6 +45,13 @@ async def accept_message(
 async def list_messages(group_id: str, store: MessageStore, limit: int) -> list[StoredMessage]:
     """The group's newest messages, oldest first."""
     return await store.list_messages(await get_group(group_id, store), limit)
+
+
+async def delete_messages(channel: ChannelName, channel_group_id: str, store: MessageStore) -> int:
+    """Deletes every message of a group on this channel. Returns how many there were."""
+    return await store.delete_messages(
+        _known(await store.find_channel_group(channel, channel_group_id))
+    )
 
 
 async def get_image(group_id: str, message_id: str, store: MessageStore) -> Image:

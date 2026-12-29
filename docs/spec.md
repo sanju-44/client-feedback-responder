@@ -116,6 +116,7 @@ What becomes of a WhatsApp reply:
 | `GET /v1/groups/{group_id}` | The group and its members | `200`, `422` `UNKNOWN_GROUP` |
 | `POST /v1/groups/{group_id}/messages` | Saves a message; it is sorted afterwards | `202`, `422` `UNKNOWN_GROUP`, `EMPTY_MESSAGE`, `MESSAGE_TOO_LONG`, `UNKNOWN_QUOTED_MESSAGE`, `IMAGE_TOO_LARGE`, `IMAGE_TYPE_UNSUPPORTED` |
 | `GET /v1/groups/{group_id}/messages` | The newest messages with label and replies | `200`, `422` `UNKNOWN_GROUP` |
+| `DELETE /v1/groups/{group_id}/messages` | Deletes every message, reply and image of a simulated group. Any other group is not found | `200` with `deleted_count`, `422` `UNKNOWN_GROUP` |
 | `GET /v1/groups/{group_id}/messages/{message_id}/image` | The image of a message | `200`, `422` `UNKNOWN_GROUP`, `UNKNOWN_IMAGE` |
 | `GET /simulator` | The simulated group chat, on a developer's machine only | `200`, `404` elsewhere |
 
@@ -139,7 +140,7 @@ Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not an
 
 ## Data, storage and security
 
-- Messages, images, what the images show, senders, labels and replies are stored in Postgres, in full, with no automatic deletion.
+- Messages, images, what the images show, senders, labels and replies are stored in Postgres, in full, with no automatic deletion. A person can clear the simulated group with the “Clear chat” button on its page; the bot then no longer knows which solutions it gave there. Its members and known issues stay.
 - Tables: `tenants`, `groups`, `group_members` (who gets replies), `messages` (the bot's replies included), `message_images` and `known_issues`.
 - What an image is, is read from its first bytes, never from its name or a claimed type. It is handed out as exactly that type.
 - Never logged: message text, names, phone numbers, model prompts and answers.

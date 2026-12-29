@@ -87,3 +87,7 @@ class MessageResponse(BaseModel):
 
 class MessageListResponse(BaseModel):
     messages: list[MessageResponse]
+
+
+class DeletedMessagesResponse(BaseModel):
+    deleted_count: int

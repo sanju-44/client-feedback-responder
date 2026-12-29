@@ -126,6 +126,39 @@ async def test_message_is_found_in_its_own_group_only(repository: MessageReposit
     assert await found_in(other) is None
 
 
+async def test_messages_replies_and_images_are_deleted_in_their_own_group_only(
+    repository: MessageRepository,
+) -> None:
+    group = await saved_group(repository)
+    other = await saved_group(repository)
+    photo = await repository.save_message(group, incoming_message(image=PNG_IMAGE), gets_reply=True)
+    await repository.save_outcome(photo, ISSUE_WITH_REPLY)
+    kept = await repository.save_message(other, incoming_message(image=PNG_IMAGE), gets_reply=True)
+
+    assert await repository.delete_messages(group) == 2
+    assert await repository.delete_messages(group) == 0
+
+    assert await repository.list_messages(group, limit=10) == []
+    assert await repository.find_image(group.tenant_id, group.group_id, photo.message_id) is None
+    assert await repository.find_group(group.group_id) == group
+    assert await repository.list_messages(other, limit=10) == [kept]
+    assert (
+        await repository.find_image(other.tenant_id, other.group_id, kept.message_id) == PNG_IMAGE
+    )
+
+
+async def test_message_deleted_while_it_is_sorted_gets_no_reply(
+    repository: MessageRepository,
+) -> None:
+    group = await saved_group(repository)
+    message = await repository.save_message(group, incoming_message(), gets_reply=True)
+    await repository.delete_messages(group)
+
+    await repository.save_outcome(message, ISSUE_WITH_REPLY)
+
+    assert await repository.list_messages(group, limit=10) == []
+
+
 async def test_image_is_saved_once_and_shown_in_its_own_group_only(
     repository: MessageRepository,
 ) -> None:

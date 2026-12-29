@@ -8,7 +8,13 @@ from group_support_bot.shared.contracts import (
     StoredMessage,
 )
 from group_support_bot.shared.errors import ReasonCode, RequestRejectedError
-from tests.unit.fakes import JPEG_IMAGE, PNG_IMAGE, FakeStore, incoming_message
+from tests.unit.fakes import (
+    GROUP,
+    JPEG_IMAGE,
+    PNG_IMAGE,
+    FakeStore,
+    incoming_message,
+)
 
 MAX_CHARACTERS = 20
 MAX_IMAGE_BYTES = 30
@@ -51,6 +57,18 @@ async def test_bad_message_is_refused_with_its_reason(
 
     assert raised.value.reason is reason
     assert store.messages == []
+
+
+async def test_messages_of_a_real_group_are_not_deleted_through_the_simulator() -> None:
+    whatsapp_group = GROUP.model_copy(update={"channel": ChannelName.WHATSAPP})
+    store = FakeStore(whatsapp_group)
+    message = await store.save_message(whatsapp_group, incoming_message(), gets_reply=True)
+
+    with pytest.raises(RequestRejectedError) as raised:
+        await intake.delete_messages(SIMULATOR, "grp_test", store)
+
+    assert raised.value.reason is ReasonCode.UNKNOWN_GROUP
+    assert store.messages == [message]
 
 
 async def test_message_exactly_at_the_limit_is_accepted() -> None:

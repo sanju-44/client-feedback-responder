@@ -105,6 +105,25 @@ def test_sent_image_is_listed_and_shown_as_an_image(client: TestClient) -> None:
     assert image.headers["X-Content-Type-Options"] == "nosniff"
 
 
+def test_deleted_messages_are_counted_and_no_longer_listed(client: TestClient) -> None:
+    client.post("/v1/groups/grp_test/messages", json=MESSAGE)
+    client.post("/v1/groups/grp_test/messages", json=MESSAGE | {"message_id": "m2"})
+
+    response = client.delete("/v1/groups/grp_test/messages")
+
+    assert response.status_code == 200
+    assert response.json() == {"deleted_count": 2}
+    assert client.get("/v1/groups/grp_test/messages").json()["messages"] == []
+    assert client.delete("/v1/groups/grp_test/messages").json() == {"deleted_count": 0}
+
+
+def test_deleting_messages_of_an_unknown_group_is_a_422(client: TestClient) -> None:
+    response = client.delete("/v1/groups/grp_unknown/messages")
+
+    assert response.status_code == 422
+    assert response.json()["reason_code"] == "UNKNOWN_GROUP"
+
+
 def test_unknown_image_is_a_422_with_its_reason(client: TestClient) -> None:
     response = client.get("/v1/groups/grp_test/messages/msg_unknown/image")
 

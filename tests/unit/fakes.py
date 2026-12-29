@@ -161,6 +161,11 @@ class FakeStore:
     async def list_messages(self, group: Group, limit: int) -> list[StoredMessage]:
         return self.messages[-limit:]
 
+    async def delete_messages(self, group: Group) -> int:
+        deleted_count = len(self.messages)
+        self.messages, self.images = [], {}
+        return deleted_count
+
     async def find_message(
         self, tenant_id: str, group_id: str, message_id: str
     ) -> StoredMessage | None:

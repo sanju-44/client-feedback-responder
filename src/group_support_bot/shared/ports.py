@@ -70,6 +70,10 @@ class MessageStore(Protocol):
         """The group's newest messages, oldest first."""
         ...
 
+    async def delete_messages(self, group: Group) -> int:
+        """Deletes the group's messages, replies and images for good. Returns how many messages."""
+        ...
+
     async def find_message(
         self, tenant_id: str, group_id: str, message_id: str
     ) -> StoredMessage | None:

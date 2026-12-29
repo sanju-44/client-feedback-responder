@@ -152,6 +152,26 @@ class MessageRepository:
             )
             return [_to_contract(row) for row in reversed(newest_first.all())]
 
+    async def delete_messages(self, group: Group) -> int:
+        is_in_group = (
+            MessageRow.tenant_id == group.tenant_id,
+            MessageRow.group_id == group.group_id,
+        )
+        message_ids = select(MessageRow.message_id).where(*is_in_group)
+        async with open_transaction(self._engine) as session:
+            # Waits for a reply that is being saved right now, so that it is deleted as well.
+            await session.execute(message_ids.with_for_update())
+            await session.execute(
+                delete(MessageImageRow).where(
+                    MessageImageRow.tenant_id == group.tenant_id,
+                    MessageImageRow.message_id.in_(message_ids),
+                )
+            )
+            deleted_ids = await session.scalars(
+                delete(MessageRow).where(*is_in_group).returning(MessageRow.message_id)
+            )
+            return len(deleted_ids.all())
+
     async def find_message(
         self, tenant_id: str, group_id: str, message_id: str
     ) -> StoredMessage | None:

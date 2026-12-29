@@ -1,10 +1,11 @@
-"""Group chats: send a message, and read the group and its messages."""
+"""Group chats: send a message, read the group and its messages, and delete them."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response, status
 
 from group_support_bot.app.schemas import (
+    DeletedMessagesResponse,
     GroupResponse,
     MessageListResponse,
     MessageResponse,
@@ -69,6 +70,13 @@ async def list_messages(
             MessageResponse.model_validate(message, from_attributes=True) for message in messages
         ]
     )
+
+
+@router.delete("/{group_id}/messages")
+async def delete_messages(group_id: str, store: Store) -> DeletedMessagesResponse:
+    """Deletes every message of a simulated group; a real one is not found here."""
+    deleted_count = await intake.delete_messages(ChannelName.SIMULATOR, group_id, store)
+    return DeletedMessagesResponse(deleted_count=deleted_count)
 
 
 @router.get("/{group_id}/messages/{message_id}/image", response_class=Response)

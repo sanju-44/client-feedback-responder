@@ -222,7 +222,7 @@ footer p+p{margin-top:10px}
 </li>
 <li class="step">
 <div class="wire">yes</div>
-<div class="node ask"><h3>Did this person already get this solution?</h3><p>In this group, in the last <b data-setting="SUPPORT_REPEATED_SOLUTION_DAYS">7</b> days.</p></div>
+<div class="node ask"><h3>Did this person already get this solution?</h3><p>In this group, in the last <b data-setting="SUPPORT_REPEATED_SOLUTION_DAYS">7</b> days. Clearing the chat makes the bot forget this.</p></div>
 <div class="exit"><div class="out"><span>yes</span></div><div class="end person" id="repeated" data-if="yes"><b>“I have noted it” and flagged for a person</b>The solution didn’t help the first time, so it isn’t sent again.</div></div>
 </li>
 </ol>
@@ -338,7 +338,7 @@ footer p+p{margin-top:10px}
 </section>
 
 <footer class="band">
-<p>To try it yourself, start the bot and open <a href="http://localhost:8000/simulator">localhost:8000/simulator</a>. The names, messages and known issues here are made up. File names are below <code>src/group_support_bot/</code> or <code>src/</code>. The numbers are defaults, and <code>docs/settings.md</code> lists the setting behind each one.</p>
+<p>To try it yourself, start the bot and open <a href="http://localhost:8000/simulator">localhost:8000/simulator</a>. The names, messages and known issues here are made up. The “Clear chat” button on that page deletes all its messages. File names are below <code>src/group_support_bot/</code> or <code>src/</code>. The numbers are defaults, and <code>docs/settings.md</code> lists the setting behind each one.</p>
 <p>This page has to match the code. <code>make check</code> fails when the logic changes and this page doesn’t.</p>
 </footer>
 
@@ -414,10 +414,10 @@ footer p+p{margin-top:10px}
   "src/group_support_bot/adapters/db/session.py": "8d3d52b192d8",
   "src/group_support_bot/adapters/known_issue_repository.py": "6a91743e204c",
   "src/group_support_bot/adapters/mcp_tool_server.py": "302d3a29eafa",
-  "src/group_support_bot/adapters/message_repository.py": "9e16a88260d5",
+  "src/group_support_bot/adapters/message_repository.py": "763fd9cca46a",
   "src/group_support_bot/adapters/ollama_model.py": "75c3ac42d504",
   "src/group_support_bot/adapters/whatsapp_channel.py": "cde06335f906",
-  "src/group_support_bot/app/routes/groups.py": "3601d10b4c82",
+  "src/group_support_bot/app/routes/groups.py": "9e44e81d0d09",
   "src/group_support_bot/app/routes/health.py": "d8ef3169dccb",
   "src/group_support_bot/app/routes/simulator.py": "cd4741a1ebd8",
   "src/group_support_bot/app/routes/whatsapp.py": "82668a159694",
@@ -427,7 +427,7 @@ footer p+p{margin-top:10px}
   "src/group_support_bot/domain/reply_texts.py": "4db85835635e",
   "src/group_support_bot/domain/thread_rules.py": "72ad812ec575",
   "src/group_support_bot/domain/triage_rules.py": "647b53f53276",
-  "src/group_support_bot/modules/intake/api.py": "c375f6f20408",
+  "src/group_support_bot/modules/intake/api.py": "115e47c486d4",
   "src/group_support_bot/modules/lookup/api.py": "a664b29e87e1",
   "src/group_support_bot/modules/reply/api.py": "6eb566496ac7",
   "src/group_support_bot/modules/triage/api.py": "660994eb1ed1",
