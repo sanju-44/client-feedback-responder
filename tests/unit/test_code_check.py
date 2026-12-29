@@ -66,15 +66,13 @@ async def test_report_that_no_file_is_about_is_not_from_the_code() -> None:
     assert code.opened == []
 
 
-@pytest.mark.parametrize(("length", "is_cut"), [(100, False), (101, True)])
-async def test_only_a_file_over_the_limit_is_shortened(length: int, is_cut: bool) -> None:
-    model = FakeModel("1", "yes")
+async def test_code_is_asked_for_with_the_models_words_and_the_reports_own() -> None:
+    code = FakeCode(PROGRAM)
 
-    await check(model, FakeCode({"Long.java": "x" * length}))
+    await check(FakeModel("1", "yes", written="delivery fee limit"), code)
 
-    explaining = model.writing_texts[-1]
-    assert ("x" * 100 + "…" in explaining) is is_cut
-    assert "x" * 101 not in explaining
+    assert code.asked_words == [f"delivery fee limit\n{REPORT}"] * 2
+    assert code.asked_characters == {LIMITS.file_max_characters}
 
 
 async def test_client_without_code_gets_no_note() -> None:

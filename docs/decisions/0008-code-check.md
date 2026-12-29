@@ -1,6 +1,6 @@
 # 0008: Looking in the client's code
 
-Date: 2026-12-29. Status: accepted.
+Date: 2026-12-29. Status: accepted. The search changed with decision 0009.
 
 ## Decision
 
@@ -34,7 +34,7 @@ So the note is a hint on where to look, not an answer.
 ## Consequences
 
 - LangGraph brings 21 packages. One of them, `langsmith`, can send every step to an outside service. `check_code` switches that off itself, whatever the environment says, and a test proves it.
-- The search compares words. It finds nothing when the code uses other words than the model, and it reads every file for each search. A large program needs an index, and maybe search by meaning.
+- The search compares words. It finds nothing when the code uses other words. Since decision 0009 it uses an index; search by meaning may follow.
 - Files without a comment at the top have no description, so they are harder to pick.
 - A wrong explanation sounds as sure as a right one. The note says that it can be wrong and names the files it read, so that a person can check.
 - `make evaluate` takes about 25 minutes longer on a processor.

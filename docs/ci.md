@@ -13,6 +13,7 @@ make ci
 | Lint, format check, types, import rules, unit tests with coverage | `make check` | Python 3.15, uv |
 | Start the local stack | `make up` | Docker |
 | Download the model (3.3 GB, unless it is already there) | `make model` | The stack |
+| Create the simulated group, and the index of its code | `make demo` | The stack |
 | Apply migrations | `make migrate` | The stack |
 | Models and migrations agree | `make db-check` | The stack |
 | Integration tests | `make it` | The stack |

@@ -1,94 +1,100 @@
 """Reads the code of each client's program from a folder. It never changes or runs it."""
 
-import math
+import asyncio
 import re
-from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import Protocol
+
+import structlog
 
 from group_support_bot.shared.contracts import CodeFile
+from group_support_bot.shared.log_events import LogEvent
+from support_tools.clients.code_index import FoundFiles
+from support_tools.clients.java_code import (
+    leave_out_imports,
+    shorten_code,
+    split_code,
+    words_in,
+)
 
-_CODE_FILES = "*.java"
+_SUFFIX = ".java"
 # The first line of a file's first Javadoc comment says what the file is for.
 _FIRST_COMMENT_LINE = re.compile(r"/\*\*[\s*]*(.+?)\s*(?:\*/|\n)")
-# A name such as `priceDelivery` or `MAX_QUANTITY` counts as its words.
-_WORD = re.compile(r"[A-Z]?[a-z]{2,}|[A-Z]{3,}(?![a-z])")
-# Only the start of a word counts, so that "refused" finds "refuses".
-_WORD_START_LENGTH = 5
-_WEIGHT_OF_FILE_NAME = 3
-# These lines name other files, and say nothing about their own.
-_LINES_ABOUT_OTHER_FILES = ("import ", "package ")
 _LINE_MAX_CHARACTERS = 200
+
+
+class WordIndex(Protocol):
+    async def find(self, tenant_id: str, words: set[str], limit: int) -> FoundFiles | None: ...
 
 
 class CodeReader:
     """The Java files of each client that has a folder."""
 
-    def __init__(self, folder_by_tenant: Mapping[str, Path], limit: int) -> None:
+    def __init__(self, folder_by_tenant: Mapping[str, Path], index: WordIndex, limit: int) -> None:
         self._folder_by_tenant = folder_by_tenant
+        self._index = index
         self._limit = limit
 
-    def find_files(self, tenant_id: str, words: str) -> list[CodeFile] | None:
-        """The files that share words with these, the likeliest first, each with its best line. Rare
-        words count more, and words of the file's name most. None when the client has no folder.
+    async def find_files(self, tenant_id: str, words: str) -> list[CodeFile] | None:
+        """The files that may be about these words, the likeliest first, each with its best line.
+        None when the client has no folder, or when its code is not in the index yet.
         """
         if tenant_id not in self._folder_by_tenant:
             return None
-        code_by_name = {name: _read(path) for name, path in self._path_by_name(tenant_id).items()}
-        words_by_name = {name: _words(f"{name} {code}") for name, code in code_by_name.items()}
-        file_count_by_word = Counter(word for found in words_by_name.values() for word in found)
-        weight_by_word = {
-            word: math.log(1 + len(code_by_name) / file_count_by_word[word])
-            for word in _words(words)
-            if word in file_count_by_word
-        }
+        found = await self._index.find(tenant_id, words_in(words), self._limit)
+        if found is None:
+            structlog.get_logger().warning(LogEvent.CODE_NOT_INDEXED, tenant_id=tenant_id)
+            return None
+        return await asyncio.to_thread(self._describe, tenant_id, found)
 
-        def weigh(text: str) -> float:
-            return sum(weight_by_word.get(word, 0) for word in _words(text))
+    async def read_file(
+        self, tenant_id: str, file_name: str, words: str, max_characters: int
+    ) -> str | None:
+        """The code, or of a longer file the methods that share the most words with these. None when
+        the client has no such file.
+        """
+        code = await asyncio.to_thread(self._read, tenant_id, file_name)
+        return None if code is None else shorten_code(code, words_in(words), max_characters)
 
-        score_by_name = {
-            name: weigh(code) + _WEIGHT_OF_FILE_NAME * weigh(name)
-            for name, code in code_by_name.items()
-        }
-        likeliest = sorted(score_by_name, key=lambda name: (-score_by_name[name], name))
+    def _describe(self, tenant_id: str, found: FoundFiles) -> list[CodeFile]:
+        def weigh(line: str) -> float:
+            return sum(found.weight_by_word.get(word, 0) for word in words_in(line))
+
+        # A file can be gone since the index was made.
+        code_by_name = {name: self._read(tenant_id, name) for name in found.file_names}
         return [
             CodeFile(
                 file_name=name,
-                summary=_summary(code_by_name[name]),
-                matching_line=max(_lines(code_by_name[name]), key=weigh, default=""),
+                summary=_summary(code),
+                matching_line=max(_lines(code), key=weigh, default=""),
             )
-            for name in likeliest[: self._limit]
-            if score_by_name[name] > 0
+            for name, code in code_by_name.items()
+            if code is not None
         ]
 
-    def read_file(self, tenant_id: str, file_name: str) -> str | None:
-        """The code, or None when the client has no such file. Only a file of the client's folder is
-        opened, so no name can lead out of it.
-        """
-        path = self._path_by_name(tenant_id).get(file_name)
-        return None if path is None else _read(path)
-
-    def _path_by_name(self, tenant_id: str) -> dict[str, Path]:
+    def _read(self, tenant_id: str, file_name: str) -> str | None:
+        """Only a Java file inside the client's folder is opened, so no name can lead out of it."""
         folder = self._folder_by_tenant.get(tenant_id)
         if folder is None:
-            return {}
-        return {path.relative_to(folder).as_posix(): path for path in folder.rglob(_CODE_FILES)}
+            return None
+        path = (folder / file_name).resolve()
+        is_code = path.is_relative_to(folder.resolve()) and path.suffix == _SUFFIX
+        return _read_code(path) if is_code and path.is_file() else None
 
 
-def _read(path: Path) -> str:
+def split_files(folder: Path) -> Iterator[tuple[str, list[str]]]:
+    """The name of every Java file in the folder, with its code split into its methods."""
+    for path in sorted(folder.rglob(f"*{_SUFFIX}")):
+        yield path.relative_to(folder).as_posix(), split_code(_read_code(path))
+
+
+def _read_code(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def _words(text: str) -> set[str]:
-    return {word[:_WORD_START_LENGTH].lower() for word in _WORD.findall(text)}
-
-
 def _lines(code: str) -> list[str]:
-    return [
-        line.strip()[:_LINE_MAX_CHARACTERS]
-        for line in code.splitlines()
-        if not line.startswith(_LINES_ABOUT_OTHER_FILES)
-    ]
+    return [line.strip()[:_LINE_MAX_CHARACTERS] for line in leave_out_imports(code).splitlines()]
 
 
 def _summary(code: str) -> str:

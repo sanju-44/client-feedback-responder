@@ -18,6 +18,8 @@ class LogEvent(StrEnum):
     MESSAGE_SORT_FAILED = "message.sort_failed"
     CODE_CHECKED = "code.checked"
     CODE_CHECK_FAILED = "code.check_failed"
+    CODE_INDEXED = "code.indexed"
+    CODE_NOT_INDEXED = "code.not_indexed"
     LOOKUP_FAILED = "lookup.failed"
     LOOKUP_REPEATED = "lookup.repeated"
     MESSAGE_IGNORED = "message.ignored"

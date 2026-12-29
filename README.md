@@ -24,7 +24,7 @@ Needs Docker Desktop, [uv](https://docs.astral.sh/uv/) and `make`. On Windows, u
 make setup     # once: .env, virtual environment and dependencies, git hooks
 make up        # bot, MCP server, model server, Postgres
 make model     # once: downloads the model (3.3 GB)
-make demo      # once: creates the simulated group and its known issues
+make demo      # once: creates the simulated group, its known issues and the index of its code
 make check     # lint, types, import rules, unit tests
 make it        # integration tests against the stack
 make smoke     # Postman collection against the API
@@ -53,7 +53,7 @@ Open http://localhost:8000/simulator, choose who you are and write a message. Th
 
 Who gets replies is set in `deploy/local/demo-group.json` with `gets_reply`. Change it, then run `make demo` again. Use made-up names only: the file is in git.
 
-When no known issue matches, the bot also looks in the demo client's code, the Java version in `sample-code/`. After one to five minutes, a note for our team appears below the message: whether the code explains it, and why. Take the reason as a hint: fewer than half of them were right when we tried it. Try “An order of 1000 pens is refused, why?”.
+When no known issue matches, the bot also looks in the demo client's code, the Java version in `sample-code/`. After one to five minutes, a note for our team appears below the message: whether the code explains it, and why. Take the reason as a hint: fewer than half of them were right when we tried it. Try “An order of 1000 pens is refused, why?”. After a change in that code, run `make code-index`.
 
 The bot answers from the known issues in `deploy/local/demo-known-issues.json`. Change them and run `make demo` again. For a real client, keep the list in `data/` and run `make known-issues known_issues=data/known-issues.json`; its `tenant_id` must be the one in the group's file. The client reads the solutions as they are, so keep internal details out.
 

@@ -1,5 +1,6 @@
 """The MCP server that gives the model its data tools."""
 
+from collections.abc import Mapping
 from http import HTTPStatus
 from typing import cast
 
@@ -45,20 +46,32 @@ class McpToolServer:
         inputs = {"words": words}
         return (await self._call("find_code_files", inputs, tenant_id, _CodeFilesAnswer)).result
 
-    async def read_code_file(self, tenant_id: str, file_name: str) -> str:
-        """The code of one file. A file that is gone is an unusable answer."""
-        inputs = {"file_name": file_name}
+    async def read_code_file(
+        self, tenant_id: str, file_name: str, words: str, max_characters: int
+    ) -> str:
+        """The code of one file, or of a longer one its methods that are about these words. A file
+        that is gone is an unusable answer.
+        """
+        inputs: dict[str, str | int] = {
+            "file_name": file_name,
+            "words": words,
+            "max_characters": max_characters,
+        }
         return (await self._call("read_code_file", inputs, tenant_id, _CodeAnswer)).result
 
     async def _call[Answer: BaseModel](
-        self, tool_name: str, inputs: dict[str, str], tenant_id: str, answer_type: type[Answer]
+        self,
+        tool_name: str,
+        inputs: Mapping[str, str | int],
+        tenant_id: str,
+        answer_type: type[Answer],
     ) -> Answer:
         try:
             async with Client(
                 self._mcp_url, read_timeout_seconds=self._timeout_seconds
             ) as mcp_client:
                 answer = await mcp_client.call_tool(
-                    tool_name, inputs, meta=cast(RequestParamsMeta, {"tenant_id": tenant_id})
+                    tool_name, dict(inputs), meta=cast(RequestParamsMeta, {"tenant_id": tenant_id})
                 )
         except (ExceptionGroup, MCPError, OSError) as error:
             raise RetryableError(ReasonCode.DEPENDENCY_UNAVAILABLE, type(error).__name__) from error

@@ -11,8 +11,9 @@ These rules apply to every task in this repository: features, fixes, refactors, 
 | `make setup` | First time: `.env`, dependencies, git hooks |
 | `make up` / `make down` | Start or stop the local stack (bot, MCP server, model server, Postgres). `make up GPU=1` uses an NVIDIA card, `make up GPU=windows` uses Ollama on Windows |
 | `make model` | Download the model, once |
-| `make demo` | Create or update the simulated group and its known issues; the page is http://localhost:8000/simulator |
+| `make demo` | Create or update the simulated group, its known issues and the index of its code; the page is http://localhost:8000/simulator |
 | `make known-issues known_issues=<file>` | Replace a client's known issues |
+| `make code-index` | Update the index of the clients' code, after that code changed |
 | `make whatsapp`, `make tunnel` | Start the WhatsApp webhook; give it a public address. See `docs/whatsapp-setup.md`. Only the person runs `make tunnel` |
 | `make evaluate` | Score the model on made-up messages. Run it before and after any change to a prompt or the model |
 | `make check` | Lint, format check, types, import rules, unit tests. Must pass before "done" |

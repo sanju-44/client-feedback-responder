@@ -4,7 +4,18 @@ Pydantic contracts. Tables are added through migrations (see make migration).
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, MetaData, UniqueConstraint, false, func, text
+from sqlalchemy import (
+    ARRAY,
+    DateTime,
+    ForeignKey,
+    Index,
+    MetaData,
+    String,
+    UniqueConstraint,
+    false,
+    func,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # The names in docs/coding-standards.md, given by one rule so that nobody has to type them.
@@ -66,6 +77,23 @@ class KnownIssueRow(Base):
     known_issue_id: Mapped[str] = mapped_column(primary_key=True)
     problem: Mapped[str]
     solution: Mapped[str]
+
+
+class CodeChunkRow(Base):
+    """The words of one method of a client's program, or of the rest of its file. Written and read
+    by the MCP server. The code itself is not kept here.
+    """
+
+    __tablename__ = "code_chunks"
+    __table_args__ = (Index(None, "words", postgresql_using="gin"),)
+
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.tenant_id"), primary_key=True)
+    file_name: Mapped[str] = mapped_column(primary_key=True)
+    chunk_number: Mapped[int] = mapped_column(primary_key=True)
+    # Of the file's name and the chunk, each word once.
+    words: Mapped[list[str]] = mapped_column(ARRAY(String))
+    # Of the file's name alone: they count more.
+    name_words: Mapped[list[str]] = mapped_column(ARRAY(String))
 
 
 class MessageRow(Base):

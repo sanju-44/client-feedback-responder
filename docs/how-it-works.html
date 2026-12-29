@@ -209,7 +209,7 @@ footer p+p{margin-top:10px}
 <ol>
 <li class="step">
 <div class="wire"></div>
-<div class="node"><h3>The MCP server fetches the known issues</h3><p>Only those of this client, and at most <b data-setting="TOOLS_KNOWN_ISSUE_LIMIT">10</b>. The ones that share the most words with the message come first. The server’s own database login can read known issues and nothing else.</p><p class="src"><code>support_tools/tools/known_issues.py</code></p></div>
+<div class="node"><h3>The MCP server fetches the known issues</h3><p>Only those of this client, and at most <b data-setting="TOOLS_KNOWN_ISSUE_LIMIT">10</b>. The ones that share the most words with the message come first. The server’s own database login can never read a message.</p><p class="src"><code>support_tools/tools/known_issues.py</code></p></div>
 </li>
 <li class="step">
 <div class="wire"></div>
@@ -278,12 +278,12 @@ footer p+p{margin-top:10px}
 </div>
 <div class="flow"><ol>
 <li class="step">
-<div class="node ask"><h3>Do we have code of this client?</h3><p>For now only of the demo client.</p></div>
+<div class="node ask"><h3>Do we have code of this client?</h3><p>For now only of the demo client, once it is in the index.</p></div>
 <div class="exit"><div class="out"><span>no</span></div><div class="end" data-if="no"><b>No note</b>The message stays flagged for a person.</div></div>
 </li>
 <li class="step">
 <div class="wire">yes</div>
-<div class="node"><h3>The AI model says what to look for</h3><p>In a few words, such as “free delivery threshold”. The MCP server finds at most <b data-setting="TOOLS_CODE_FILE_LIMIT">8</b> files that share the most words with it, each with what it is for and its best matching line.</p><p class="src"><code>support_tools/tools/code_files.py</code></p></div>
+<div class="node"><h3>The AI model says what to look for</h3><p>In a few words, such as “free delivery threshold”. With these and the message’s own words, the MCP server looks in an index that has the words of each method. It finds at most <b data-setting="TOOLS_CODE_FILE_LIMIT">8</b> files, each with what it is for and its best matching line. <code>make code-index</code> updates the index when the code has changed.</p><p class="src"><code>support_tools/tools/code_files.py</code> <code>support_tools/clients/code_index.py</code></p></div>
 <div class="exit"><div class="out"><span>fails</span></div><div class="end" data-if="if the model or the MCP server fails"><b>No note</b>It isn’t tried again, because a person looks at the message anyway. This goes for every step here.</div></div>
 </li>
 <li class="step">
@@ -293,7 +293,7 @@ footer p+p{margin-top:10px}
 </li>
 <li class="step">
 <div class="wire">yes</div>
-<div class="node ask"><h3>The file is opened. Does it explain the problem?</h3><p>Together with the files opened before, and up to <b data-setting="SUPPORT_CODE_FILE_MAX_CHARACTERS">5,000</b> characters of each. It counts too when the code works as it was meant to, such as a delivery that is free only from 100 euros.</p></div>
+<div class="node ask"><h3>The file is opened. Does it explain the problem?</h3><p>Together with the files opened before, and up to <b data-setting="SUPPORT_CODE_FILE_MAX_CHARACTERS">5,000</b> characters of each. Of a longer file, these are its fields and the methods that share the most words with the message. It counts too when the code works as it was meant to, such as a delivery that is free only from 100 euros.</p></div>
 <div class="exit"><div class="out"><span>not yet</span></div><div class="end" data-if="not yet"><b>It looks for the next file</b>With the opened code in view, it says what is still missing. After <span data-setting="SUPPORT_CODE_MAX_FILES">4</span> files it stops: “The code does not explain this.”</div></div>
 </li>
 <li class="step last">
@@ -343,7 +343,7 @@ footer p+p{margin-top:10px}
 <h2>Where each part runs</h2>
 <figure>
 <div class="scroll">
-<svg class="map" viewBox="0 0 1240 420" role="img" aria-label="The chat page sends messages to the api service, which saves them in Postgres. The worker takes them from there, asks the AI model in Ollama and the MCP server, and saves the result. The MCP server only reads the known issues and the client’s code. For real WhatsApp, Meta calls the whatsapp service, and the worker sends replies to Meta.">
+<svg class="map" viewBox="0 0 1240 420" role="img" aria-label="The chat page sends messages to the api service, which saves them in Postgres. The worker takes them from there, asks the AI model in Ollama and the MCP server, and saves the result. The MCP server reads the known issues, the client’s code and the index of that code. For real WhatsApp, Meta calls the whatsapp service, and the worker sends replies to Meta.">
 <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--wire);stroke:none"/></marker></defs>
 <rect class="zone" x="270" y="62" width="764" height="340" rx="18"/><text class="small at-start" x="290" y="388">Docker on this computer</text>
 
@@ -351,7 +351,7 @@ footer p+p{margin-top:10px}
 <rect class="box" x="10" y="270" width="170" height="84" rx="12"/><text class="name" x="95" y="307">Chat page</text><text class="small" x="95" y="330">your browser</text>
 <rect class="box maybe" x="296" y="90" width="160" height="84" rx="12"/><text class="name" x="376" y="127">whatsapp</text><text class="small" x="376" y="150">port 8200</text>
 <rect class="box" x="296" y="270" width="160" height="84" rx="12"/><text class="name" x="376" y="307">api</text><text class="small" x="376" y="330">port 8000</text>
-<rect class="box" x="570" y="90" width="160" height="264" rx="12"/><text class="name" x="650" y="190">postgres</text><text class="small" x="650" y="213">port 5432</text><text class="small" x="650" y="242">messages, photos,</text><text class="small" x="650" y="261">members, replies,</text><text class="small" x="650" y="280">known issues</text>
+<rect class="box" x="570" y="90" width="160" height="264" rx="12"/><text class="name" x="650" y="190">postgres</text><text class="small" x="650" y="213">port 5432</text><text class="small" x="650" y="242">messages, photos,</text><text class="small" x="650" y="261">members, replies,</text><text class="small" x="650" y="280">known issues,</text><text class="small" x="650" y="299">index of the code</text>
 <rect class="box" x="848" y="90" width="160" height="84" rx="12"/><text class="name" x="928" y="127">worker</text><text class="small" x="928" y="150">exactly one</text>
 <rect class="box" x="848" y="270" width="160" height="84" rx="12"/><text class="name" x="928" y="302">mcp</text><text class="small" x="928" y="323">port 8100</text><text class="small" x="928" y="343">client’s code</text>
 <rect class="box" x="1090" y="90" width="142" height="84" rx="12"/><text class="name" x="1161" y="127">Ollama</text><text class="small" x="1161" y="150">port 11434</text>
@@ -361,7 +361,7 @@ footer p+p{margin-top:10px}
 <path class="maybe" d="M456 132H568" marker-end="url(#tip)"/><text class="small" x="512" y="122">saves</text>
 <path d="M456 312H568" marker-end="url(#tip)" marker-start="url(#tip)"/><text class="small" x="512" y="302">saves, reads</text>
 <path d="M732 132H846" marker-end="url(#tip)" marker-start="url(#tip)"/><text class="small" x="789" y="122">takes, saves</text>
-<path d="M848 312H732" marker-end="url(#tip)"/><text class="small" x="789" y="302">only reads</text>
+<path d="M848 312H732" marker-end="url(#tip)"/><text class="small" x="789" y="302">reads</text>
 <path d="M928 174V268" marker-end="url(#tip)"/><text class="small at-start" x="938" y="226">asks</text>
 <path d="M1008 132H1088" marker-end="url(#tip)"/><text class="small" x="1060" y="122">asks</text>
 <path class="maybe" d="M928 90V34H95V88" marker-end="url(#tip)"/><text class="small" x="512" y="26">sends replies</text>
@@ -443,11 +443,11 @@ footer p+p{margin-top:10px}
   "deploy/local/docker-compose.gpu-windows.yml": "fdee79a4b986",
   "deploy/local/docker-compose.gpu.yml": "9261d6265865",
   "deploy/local/docker-compose.yml": "b9fa56a23fe7",
-  "deploy/local/tools-role.sql": "b26e6eb03cc6",
-  "src/group_support_bot/adapters/db/models.py": "2f0278fc2227",
+  "deploy/local/tools-role.sql": "b5a887d48505",
+  "src/group_support_bot/adapters/db/models.py": "01c1ec9f4068",
   "src/group_support_bot/adapters/db/session.py": "8d3d52b192d8",
   "src/group_support_bot/adapters/known_issue_repository.py": "6a91743e204c",
-  "src/group_support_bot/adapters/mcp_tool_server.py": "c73a188f01bb",
+  "src/group_support_bot/adapters/mcp_tool_server.py": "4f8e92381cd2",
   "src/group_support_bot/adapters/message_repository.py": "38a739cdf29d",
   "src/group_support_bot/adapters/ollama_model.py": "e1d5650df7bb",
   "src/group_support_bot/adapters/whatsapp_channel.py": "cde06335f906",
@@ -462,7 +462,7 @@ footer p+p{margin-top:10px}
   "src/group_support_bot/domain/reply_texts.py": "4db85835635e",
   "src/group_support_bot/domain/thread_rules.py": "7cd33fa68d89",
   "src/group_support_bot/domain/triage_rules.py": "647b53f53276",
-  "src/group_support_bot/modules/code_check/api.py": "68ccf0357712",
+  "src/group_support_bot/modules/code_check/api.py": "0ea3002f4634",
   "src/group_support_bot/modules/intake/api.py": "115e47c486d4",
   "src/group_support_bot/modules/lookup/api.py": "a664b29e87e1",
   "src/group_support_bot/modules/reply/api.py": "6eb566496ac7",
@@ -474,12 +474,16 @@ footer p+p{margin-top:10px}
   "src/group_support_bot/pipeline/reply_delivery.py": "6ef97ee7643b",
   "src/group_support_bot/shared/contracts.py": "100db0fa7108",
   "src/group_support_bot/shared/settings.py": "1513ea21266b",
-  "src/support_tools/clients/code_reader.py": "e245c91fbc69",
-  "src/support_tools/clients/known_issue_reader.py": "197b8b578128",
-  "src/support_tools/server.py": "2b869187a2cf",
+  "src/support_tools/clients/code_index.py": "58ad7185265d",
+  "src/support_tools/clients/code_reader.py": "694f60486d05",
+  "src/support_tools/clients/database.py": "b23ccc3c8608",
+  "src/support_tools/clients/java_code.py": "8b3f6520d857",
+  "src/support_tools/clients/known_issue_reader.py": "9fe86a149e2e",
+  "src/support_tools/index_code.py": "a8e94111b787",
+  "src/support_tools/server.py": "6a0540c4afcc",
   "src/support_tools/settings.py": "8a4d39683eee",
   "src/support_tools/tools/call_context.py": "78ca91aba917",
-  "src/support_tools/tools/code_files.py": "3033cdb26ad4",
+  "src/support_tools/tools/code_files.py": "487b37aa30a8",
   "src/support_tools/tools/known_issues.py": "97d6024d797e"
 }
 </script>

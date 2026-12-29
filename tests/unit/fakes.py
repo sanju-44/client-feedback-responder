@@ -146,9 +146,12 @@ class FakeCode:
         self._code_by_name = code_by_name
         self._error = error
         self.opened: list[str] = []
+        self.asked_words: list[str] = []
+        self.asked_characters: set[int] = set()
 
     async def find_code_files(self, tenant_id: str, words: str) -> list[CodeFile] | None:
         """Every file, whatever the words are."""
+        self.asked_words.append(words)
         if self._error is not None:
             raise self._error
         if tenant_id != "ten_test":
@@ -158,9 +161,13 @@ class FakeCode:
             for name, code in self._code_by_name.items()
         ]
 
-    async def read_code_file(self, tenant_id: str, file_name: str) -> str:
+    async def read_code_file(
+        self, tenant_id: str, file_name: str, words: str, max_characters: int
+    ) -> str:
         assert tenant_id == "ten_test"
         self.opened.append(file_name)
+        self.asked_words.append(words)
+        self.asked_characters.add(max_characters)
         return self._code_by_name[file_name]
 
 

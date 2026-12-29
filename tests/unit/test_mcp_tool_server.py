@@ -31,8 +31,10 @@ def tool_server_answering(monkeypatch: pytest.MonkeyPatch, answer: Any) -> McpTo
         return await find_known_issues("", context)
 
     @server.tool()
-    async def read_code_file(file_name: str, context: Context) -> dict[str, Any]:
-        assert file_name == "Fee.java"
+    async def read_code_file(
+        file_name: str, words: str, max_characters: int, context: Context
+    ) -> dict[str, Any]:
+        assert (file_name, words, max_characters) == ("Fee.java", "delivery", 100)
         return await find_known_issues("", context)
 
     real_client = mcp_tool_server.Client
@@ -78,13 +80,16 @@ async def test_code_files_and_their_code_are_read_from_the_tools(
     assert await searching.find_code_files("ten_test", "delivery") == [file]
     monkeypatch.undo()
     reading = tool_server_answering(monkeypatch, "class Fee {}")
-    assert await reading.read_code_file("ten_test", "Fee.java") == "class Fee {}"
+    code = await reading.read_code_file("ten_test", "Fee.java", "delivery", 100)
+    assert code == "class Fee {}"
 
 
 async def test_code_file_that_is_gone_is_an_unusable_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     with pytest.raises(RetryableError) as raised:
-        await tool_server_answering(monkeypatch, None).read_code_file("ten_test", "Fee.java")
+        await tool_server_answering(monkeypatch, None).read_code_file(
+            "ten_test", "Fee.java", "delivery", 100
+        )
 
     assert raised.value.reason is ReasonCode.TOOL_ANSWER_UNUSABLE

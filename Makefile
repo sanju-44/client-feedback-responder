@@ -24,7 +24,7 @@ known_issues ?= deploy/local/demo-known-issues.json
 CODE := src tests migrations evaluation
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up model demo known-issues whatsapp-group whatsapp tunnel tunnel-address tunnel-down evaluate down reset logs fmt lint types imports test check it migrate migration db-check smoke sonar-up sonar ci
+.PHONY: help setup up model demo known-issues code-index whatsapp-group whatsapp tunnel tunnel-address tunnel-down evaluate down reset logs fmt lint types imports test check it migrate migration db-check smoke sonar-up sonar ci
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -48,10 +48,14 @@ model: ## Download the model, once (needs `make up`)
 demo: ## Create or update the simulated group (needs `make up`)
 	uv run python -m group_support_bot.app.load_group deploy/local/demo-group.json
 	@$(MAKE) --no-print-directory known-issues
+	@$(MAKE) --no-print-directory code-index
 	@echo "Open http://localhost:8000/simulator"
 
 known-issues: ## Replace a client's known issues: make known-issues known_issues=data/known-issues.json
 	uv run python -m group_support_bot.app.load_known_issues $(known_issues)
+
+code-index: ## Update the index of the clients' code, each time that code changed (needs `make demo`)
+	$(COMPOSE) exec -T mcp python -m support_tools.index_code
 
 # ---------- WhatsApp, see docs/whatsapp-setup.md ----------
 whatsapp-group: ## Create or update the WhatsApp chat from data/whatsapp-group.json
@@ -111,7 +115,7 @@ test: ## Unit and architecture tests with coverage
 check: lint types imports test ## Everything that must pass before "done"
 
 # ---------- checks that need the local stack ----------
-it: ## Integration tests (needs `make up`)
+it: ## Integration tests (needs `make up` and `make demo`)
 	uv run pytest -m integration
 
 migrate: ## Apply migrations to the local database
@@ -130,7 +134,7 @@ smoke: ## Run the Postman collection against the local API (needs `make up`)
 		run group-support-bot.postman_collection.json -e local.postman_environment.json \
 		--env-var baseUrl=http://api:8000
 
-evaluate: ## Score the model on made-up messages, about 35 minutes on a processor (needs `make up` and `make model`)
+evaluate: ## Score the model on made-up messages, about 50 minutes on a processor (needs `make up` and `make model`)
 	uv run python evaluation/score_triage.py
 	uv run python evaluation/score_lookup.py
 	uv run python evaluation/score_code.py
@@ -147,4 +151,4 @@ sonar: test ## Analyse the code in SonarQube and wait for the quality gate
 		-v "$(CURDIR):/usr/src" sonarsource/sonar-scanner-cli
 
 # ---------- the one command CI runs ----------
-ci: check up model migrate db-check it smoke ## Full pipeline, see docs/ci.md
+ci: check up model demo migrate db-check it smoke ## Full pipeline, see docs/ci.md

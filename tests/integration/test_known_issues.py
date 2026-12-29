@@ -74,7 +74,7 @@ async def test_running_tool_server_shows_code_to_its_own_client_only() -> None:
     assert found_files is not None
     assert found_files[0].file_name == "pricing/delivery/DeliveryFee.java"
     assert "class DeliveryFee" in await tool_server.read_code_file(
-        "ten_demo", "pricing/delivery/DeliveryFee.java"
+        "ten_demo", "pricing/delivery/DeliveryFee.java", "delivery fee", 5000
     )
     assert await tool_server.find_code_files("ten_nobody", "delivery fee") is None
 
@@ -86,6 +86,7 @@ async def test_tool_servers_login_cannot_read_or_change_anything_else() -> None:
             "SELECT * FROM messages",
             "SELECT * FROM group_members",
             "DELETE FROM known_issues",
+            "UPDATE code_chunks SET tenant_id = tenant_id",
         ):
             with pytest.raises(asyncpg.InsufficientPrivilegeError):
                 await connection.execute(statement)

@@ -21,7 +21,6 @@ from group_support_bot.domain.code_rules import (
     REVIEW_INSTRUCTIONS,
     SEARCH_INSTRUCTIONS,
 )
-from group_support_bot.domain.thread_rules import shorten
 from group_support_bot.shared.contracts import CodeFile
 from group_support_bot.shared.errors import ReasonCode, RetryableError
 from group_support_bot.shared.ports import CodeSource, LanguageModel
@@ -87,7 +86,7 @@ async def _search(state: _Progress, *, runtime: Runtime[_Means]) -> dict[str, An
     words = await means.model.write(
         SEARCH_INSTRUCTIONS, _question(state), means.limits.explanation_max_tokens
     )
-    found_files = await means.source.find_code_files(means.tenant_id, words)
+    found_files = await means.source.find_code_files(means.tenant_id, _asked_words(words, state))
     if found_files is None:
         return {"found_files": [], "finding": None}
     return {
@@ -117,9 +116,13 @@ async def _pick_file(state: _Progress, *, runtime: Runtime[_Means]) -> dict[str,
 async def _open_file(state: _Progress, *, runtime: Runtime[_Means]) -> dict[str, Any]:
     means = runtime.context
     file_name = str(state["next_file"])
-    code = await means.source.read_code_file(means.tenant_id, file_name)
-    shown_code = shorten(code, means.limits.file_max_characters)
-    return {"code_by_name": {**state["code_by_name"], file_name: shown_code}}
+    code = await means.source.read_code_file(
+        means.tenant_id,
+        file_name,
+        _asked_words(state["search_words"], state),
+        means.limits.file_max_characters,
+    )
+    return {"code_by_name": {**state["code_by_name"], file_name: code}}
 
 
 async def _review(state: _Progress, *, runtime: Runtime[_Means]) -> dict[str, Any]:
@@ -154,6 +157,11 @@ def _after_reviewing(state: _Progress, runtime: Runtime[_Means]) -> str:
     if state["is_explained"]:
         return _EXPLAIN
     return _SEARCH if len(state["code_by_name"]) < runtime.context.limits.max_files else END
+
+
+def _asked_words(search_words: str, state: _Progress) -> str:
+    """With the report's own words, because the model's alone found fewer of the right files."""
+    return f"{search_words}\n{state['report']}"
 
 
 def _question(state: _Progress) -> str:

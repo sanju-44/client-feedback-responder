@@ -67,8 +67,12 @@ class CodeSource(Protocol):
         """
         ...
 
-    async def read_code_file(self, tenant_id: str, file_name: str) -> str:
-        """The code of one file that was found."""
+    async def read_code_file(
+        self, tenant_id: str, file_name: str, words: str, max_characters: int
+    ) -> str:
+        """The code of one file that was found, or of a longer one its methods that are about these
+        words.
+        """
         ...
 
 

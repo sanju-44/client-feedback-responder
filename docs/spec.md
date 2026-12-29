@@ -22,7 +22,7 @@ A client and our team share a group chat. People mention problems, ideas and eve
 | When there is no useful data | The bot says that a person will look at it, and flags the message |
 | Model | Qwen 3.5 4B, local, served by Ollama. No message leaves our own machines for a model |
 | Data for answers | Tools on our MCP server. One finds known issues in our own database |
-| Data for our team | Two tools show the client's code, read only. The model searches it, opens one file after another, and tells our team whether the code explains an issue, and why. The client never sees this |
+| Data for our team | Two tools show the client's code, read only. The model searches an index of its methods, opens one file after another, and tells our team whether the code explains an issue, and why. The client never sees this |
 | Clients | One for now. The tables already keep clients strictly apart: one tenant is one client, and a group belongs to exactly one |
 | Storage | Every message in full, kept without a time limit |
 | Time limit per message | Open. A message is confirmed at once and sorted afterwards |
@@ -40,7 +40,7 @@ A client and our team share a group chat. People mention problems, ideas and eve
 - **`tunnel`**: gives the webhook a public address for a trial. Off until `make tunnel`.
 - **`mcp`**, the MCP server: the data tools. Same image, its own process and settings. The bot reaches it over the network only.
 - **`ollama`**, the model server. With `make up GPU=windows`, Ollama on Windows takes its place.
-- **`postgres`**, the messages and their outcomes.
+- **`postgres`**, the messages and their outcomes, the known issues, and the index of the clients' code.
 
 Everything about one chat channel stays in its adapter, so a new channel changes no step.
 
@@ -80,7 +80,7 @@ tests/                      unit, integration, architecture
 | 3 | `triage` | The text, with the messages it answers | `MessageLabel` | Asks the model: issue, solved, suggestion or other. It judges the whole conversation: "still the same" after a fix is an open issue again | `RetryableError` |
 | 4 | `lookup` | An issue that gets a reply | `KnownIssue`, or none | Gets the client's known issues from the MCP server, and lets the model pick the one that matches. A message that answers another is matched together with the messages above it, and then on its own. Its own match wins: "that works now, but the export is empty" is about the export. When the first finds nothing, there is no match | `RetryableError` |
 | 5 | `reply` | The message and the known issue | The reply | The stored solution word for word, or: noted, a person will look | |
-| 6 | `code_check` | An issue that no known issue matches, after its reply went out | A note for our team, saved with the message, or none | The model says what to look for, picks one of the files found, and reads it. It goes on until the code explains the issue, nothing fits, or `SUPPORT_CODE_MAX_FILES` files are open. Then it explains the issue in its own words | `RetryableError` |
+| 6 | `code_check` | An issue that no known issue matches, after its reply went out | A note for our team, saved with the message, or none | The model says what to look for, picks one of the files found, and reads it. The search uses the report's own words too. Of a file longer than `SUPPORT_CODE_FILE_MAX_CHARACTERS`, the model sees the fields and the methods that share the most words with the report. It goes on until the code explains the issue, nothing fits, or `SUPPORT_CODE_MAX_FILES` files are open. Then it explains the issue in its own words | `RetryableError` |
 
 How a message ends:
 
@@ -102,7 +102,7 @@ What the code check adds to a flagged message:
 | --- | --- |
 | The code explains the issue | The model's explanation, and the files it read |
 | No file is about it, or the opened files do not explain it | The code does not explain this |
-| We have no code of this client | None |
+| We have no code of this client, or it is not in the index | None |
 | The model or the MCP server failed | None. It is not tried again: a person looks at the message anyway |
 
 What becomes of a WhatsApp reply:
@@ -118,9 +118,9 @@ What becomes of a WhatsApp reply:
 
 | Tool | What it looks up | Outside service |
 | --- | --- | --- |
-| `find_known_issues` | Known problems of one client that may match a report, each with its solution | Our Postgres, with a login that can read nothing else |
-| `find_code_files` | The Java files of one client's program that share the most words with a search, each with what it is for | None: a folder that the server can only read |
-| `read_code_file` | The code of one of these files | The same |
+| `find_known_issues` | Known problems of one client that may match a report, each with its solution | Our Postgres, with a login that reads these and the index of the code, never a message |
+| `find_code_files` | The Java files of one client's program with a method that shares the most telling words with a search, each with what it is for | The index in our Postgres, and a folder that the server can only read |
+| `read_code_file` | The code of one of these files. Of a long one, the fields and the methods that are about the search | The folder |
 
 ## API
 
@@ -156,7 +156,7 @@ Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not an
 ## Data, storage and security
 
 - Messages, images, what the images show, senders, labels and replies are stored in Postgres, in full, with no automatic deletion. A person can clear the simulated group with the “Clear chat” button on its page; the bot then no longer knows which solutions it gave there. Its members and known issues stay.
-- Tables: `tenants`, `groups`, `group_members` (who gets replies), `messages` (the bot's replies included), `message_images` and `known_issues`.
+- Tables: `tenants`, `groups`, `group_members` (who gets replies), `messages` (the bot's replies included), `message_images`, `known_issues` and `code_chunks` (the words of each method of a client's code, not the code itself; `make code-index` updates it).
 - What an image is, is read from its first bytes, never from its name or a claimed type. It is handed out as exactly that type.
 - Never logged: message text, names, phone numbers, model prompts and answers.
 - Every stored row and every lookup is limited to one client. Our code sets the client from the group; the model cannot choose it.
@@ -187,8 +187,9 @@ Open. Migrations run as a separate step when deployed, and at start-up locally.
 - [ ] Who keeps the list of members who get replies, once the group is real? For now it is a file that `make demo` loads.
 - [ ] Who writes and approves the known issues of a real client? The client reads the solutions as they are.
 - [ ] How do the reasons in the note get better? The model is right about whether the code explains an issue, but fewer than half of its reasons were right, see decision 0008. A larger model is the next thing to try.
+- [ ] How much better does the search get when it also finds code by its meaning? Among 2,300 files, the search by words misses almost half of the files that are needed, see decision 0009. EmbeddingGemma 2 is chosen for this, and not built in yet.
 - [ ] Where does our team read the note of the code check, once there is a login or a real group? For now it is on the simulator page, which has none.
-- [ ] How does the code of a real client get into the MCP server's folder, and stay up to date? It is the Java sample for now. Many or large files will not fit the model.
+- [ ] How does the code of a real client get into the MCP server's folder, and stay up to date? It is the Java sample for now, and `make code-index` has to run after each change.
 - [ ] Which services do further MCP tools use, and how do they log in there?
 - [ ] How is a person told about a flagged message?
 - [ ] How is sensitive content found and hidden, given that messages are kept without a time limit? Is keeping them forever allowed for every client?
