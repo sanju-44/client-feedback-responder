@@ -95,7 +95,8 @@ class Image(_Contract):
 class StoredMessage(_Contract):
     """A saved message, the bot's own replies included. Its image is read on its own, and
     `image_description` tells what it shows once the model has looked at it. An issue `is_solved`
-    when somebody who answered it said so.
+    when somebody who answered it said so. `code_finding` tells our team, never the group, whether
+    the client's code explains an issue.
     """
 
     message_id: str
@@ -113,6 +114,8 @@ class StoredMessage(_Contract):
     label: MessageLabel | None
     needs_person: bool
     is_solved: bool = False
+    needs_code_check: bool = False
+    code_finding: str | None = None
     reply_to_message_id: str | None
     delivery_status: DeliveryStatus | None
 
@@ -125,9 +128,20 @@ class KnownIssue(_Contract):
     solution: str
 
 
+class CodeFile(_Contract):
+    """A file of a client's program that a search found: in one line what it is for, and its line
+    that matches the search best.
+    """
+
+    file_name: str
+    summary: str
+    matching_line: str
+
+
 class MessageOutcome(_Contract):
-    """How a message ended. No label means that the model could not sort it. `solved_message_ids`
-    are the issues that this message says are solved.
+    """How a message ended. No label means that the model could not sort it. `needs_code_check` is
+    for an issue that no known issue matches. `solved_message_ids` are the issues that this message
+    says are solved.
     """
 
     label: MessageLabel | None
@@ -135,6 +149,7 @@ class MessageOutcome(_Contract):
     reply_text: str | None = None
     reply_delivery: DeliveryStatus | None = None
     known_issue_id: str | None = None
+    needs_code_check: bool = False
     solved_message_ids: tuple[str, ...] = ()
 
 

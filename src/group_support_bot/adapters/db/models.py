@@ -79,6 +79,7 @@ class MessageRow(Base):
         Index(None, "tenant_id", "group_id", "created_at"),
         Index(None, "status", "created_at"),
         Index(None, "delivery_status", "created_at"),
+        Index(None, "created_at", postgresql_where=text("needs_code_check")),
     )
 
     message_id: Mapped[str] = mapped_column(primary_key=True)
@@ -103,6 +104,9 @@ class MessageRow(Base):
     delivery_status: Mapped[str | None]
     # The known issue whose solution this message got. It may have been removed since.
     known_issue_id: Mapped[str | None]
+    needs_code_check: Mapped[bool] = mapped_column(server_default=false())
+    # For our team only, never for the group: whether the client's code explains the issue.
+    code_finding: Mapped[str | None]
 
 
 class MessageImageRow(Base):

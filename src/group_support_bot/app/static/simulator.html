@@ -23,6 +23,8 @@ article{background:var(--card);border-radius:12px;padding:7px 10px;max-width:min
 .found article{box-shadow:0 0 0 3px var(--accent)}
 .who{font-weight:600;font-size:14px;color:var(--accent)}
 .text{white-space:pre-wrap}
+.finding{white-space:pre-wrap;margin-top:6px;padding:6px 8px;border:1px dashed var(--soft);border-radius:8px;font-size:14px}
+.finding b{display:block}
 .photo{display:block;padding:0;border:0;border-radius:8px;overflow:hidden;margin:4px 0;background:var(--shade)}
 .photo img{display:block;width:260px;max-width:100%;height:200px;object-fit:cover}
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:5px;margin-top:3px;font-size:12px;color:var(--soft)}
@@ -124,6 +126,12 @@ function addPhoto(card, message) {
     $('viewer').showModal();
   });
 }
+// For our team only: the bot never posts it in the group.
+function addFinding(card, message) {
+  const note = add(card, 'div', '', 'finding');
+  add(note, 'b', 'Code check, for our team only. The AI wrote it, and it can be wrong');
+  add(note, 'span', message.code_finding);
+}
 function addFoot(card, message) {
   const foot = add(card, 'div', '', 'foot');
   if (message.is_from_bot) {
@@ -134,6 +142,7 @@ function addFoot(card, message) {
     else add(foot, 'span', message.label ?? 'not sorted', message.label ?? '');
     if (message.is_solved) add(foot, 'span', 'solved', 'solved');
     if (message.needs_person) add(foot, 'span', 'needs a person');
+    if (message.needs_code_check) add(foot, 'span', 'checking the code…');
   }
   add(foot, 'time', clock.format(new Date(message.sent_at)));
 }
@@ -154,6 +163,7 @@ function show() {
     if (message.reply_to_message_id) addQuote(card, message);
     if (message.has_image) addPhoto(card, message);
     if (message.text) add(card, 'div', message.text, 'text');
+    if (message.code_finding) addFinding(card, message);
     addFoot(card, message);
     if (!isSimulated) continue;
     const answer = add(row, 'button', 'Reply', 'answer');

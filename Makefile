@@ -130,9 +130,10 @@ smoke: ## Run the Postman collection against the local API (needs `make up`)
 		run group-support-bot.postman_collection.json -e local.postman_environment.json \
 		--env-var baseUrl=http://api:8000
 
-evaluate: ## Score the model on made-up messages, about 8 minutes on a processor (needs `make up` and `make model`)
+evaluate: ## Score the model on made-up messages, about 35 minutes on a processor (needs `make up` and `make model`)
 	uv run python evaluation/score_triage.py
 	uv run python evaluation/score_lookup.py
+	uv run python evaluation/score_code.py
 
 # ---------- code quality ----------
 sonar-up: ## Start SonarQube and create the project, gate and token

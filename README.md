@@ -53,6 +53,8 @@ Open http://localhost:8000/simulator, choose who you are and write a message. Th
 
 Who gets replies is set in `deploy/local/demo-group.json` with `gets_reply`. Change it, then run `make demo` again. Use made-up names only: the file is in git.
 
+When no known issue matches, the bot also looks in the demo client's code, the Java version in `sample-code/`. After one to five minutes, a note for our team appears below the message: whether the code explains it, and why. Take the reason as a hint: fewer than half of them were right when we tried it. Try “An order of 1000 pens is refused, why?”.
+
 The bot answers from the known issues in `deploy/local/demo-known-issues.json`. Change them and run `make demo` again. For a real client, keep the list in `data/` and run `make known-issues known_issues=data/known-issues.json`; its `tenant_id` must be the one in the group's file. The client reads the solutions as they are, so keep internal details out.
 
 The model stays in memory and uses about 6 GB while the stack runs. `make down` frees it. With `GPU=windows`, Ollama frees it after five quiet minutes, and the next message waits about 15 seconds longer.

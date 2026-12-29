@@ -53,7 +53,7 @@ async def process_next_message(
     )
     if reply.is_reply_due(message, label):
         thread_text = text_to_match(text, earlier, max_characters)
-        known_issue = await _find_new_solution(
+        known_issue, needs_code_check = await _find_new_solution(
             message, text, thread_text, store, model, source, settings
         )
         outcome = MessageOutcome(
@@ -62,6 +62,7 @@ async def process_next_message(
             reply_text=reply.write_reply(message, known_issue),
             reply_delivery=await _first_delivery_status(message, store),
             known_issue_id=None if known_issue is None else known_issue.known_issue_id,
+            needs_code_check=needs_code_check,
         )
     await _finish(message, outcome, store)
     return FlowResult.FINISHED
@@ -106,9 +107,10 @@ async def _find_new_solution(
     model: LanguageModel,
     source: KnownIssueSource,
     settings: Settings,
-) -> KnownIssue | None:
-    """A known issue whose solution this person has not just been given. None means that a person
-    has to look, which is also the answer when the lookup fails: the sender should not wait for it.
+) -> tuple[KnownIssue | None, bool]:
+    """A known issue whose solution this person has not just been given, and whether to look in the
+    code because no known issue matches. No known issue means that a person has to look, which is
+    also the answer when the lookup fails: the sender should not wait for it.
     """
     logger = structlog.get_logger()
     try:
@@ -119,13 +121,15 @@ async def _find_new_solution(
         logger.warning(
             LogEvent.LOOKUP_FAILED, message_id=message.message_id, reason_code=error.reason
         )
-        return None
-    if known_issue is not None and await store.has_answered_with(
+        return None, False
+    if known_issue is None:
+        return None, True
+    if await store.has_answered_with(
         message, known_issue.known_issue_id, settings.repeated_solution_days
     ):
         logger.info(LogEvent.LOOKUP_REPEATED, message_id=message.message_id)
-        return None
-    return known_issue
+        return None, False
+    return known_issue, False
 
 
 async def _first_delivery_status(message: StoredMessage, store: MessageStore) -> DeliveryStatus:

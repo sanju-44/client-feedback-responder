@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from group_support_bot.shared.contracts import KnownIssue
 from group_support_bot.shared.log_events import LogEvent, scrub_error
+from support_tools.tools.call_context import tenant_id_of
 
 
 class KnownIssueSearch(Protocol):
@@ -22,16 +23,8 @@ def register_known_issues(server: MCPServer, search: KnownIssueSearch) -> None:
     async def find_known_issues(message: str, context: Context) -> list[KnownIssue]:
         """Known problems that may match a reported one, each with its solution."""
         try:
-            return await search.find(_tenant_id(context), message)
+            return await search.find(tenant_id_of(context), message)
         except (SQLAlchemyError, OSError) as error:
             # Its text would quote the message: only its type is logged, and nothing is passed on.
             structlog.get_logger().error(LogEvent.TOOL_FAILED, error_type=scrub_error(error))
             raise ToolError("the known issues cannot be read") from None
-
-
-def _tenant_id(context: Context) -> str:
-    """The client, sent by the bot beside the tool's inputs. The model cannot see or set it."""
-    tenant_id = (context.request_context.meta or {}).get("tenant_id")
-    if not isinstance(tenant_id, str) or not tenant_id:
-        raise ToolError("tenant_id is missing")
-    return tenant_id

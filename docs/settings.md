@@ -35,6 +35,9 @@ Every setting of the service, as one table. Each environment's configuration is 
 | `SUPPORT_THREAD_MAX_MESSAGES` | whole number above 0 | `5` | Tuning | How many of the messages that a message answers are shown to the model |
 | `SUPPORT_THREAD_MESSAGE_MAX_CHARACTERS` | whole number above 0 | `500` | Tuning | How much of each of them is shown. More needs more of `SUPPORT_MODEL_CONTEXT_TOKENS` |
 | `SUPPORT_REPEATED_SOLUTION_DAYS` | whole number above 0 | `7` | Tuning | A person who reports the same known issue again within this time gets a person, not the same solution |
+| `SUPPORT_CODE_MAX_FILES` | whole number above 0 | `4` | Tuning | How many files of a client's code the model may open for one issue. Each one takes three model calls |
+| `SUPPORT_CODE_FILE_MAX_CHARACTERS` | whole number above 0 | `5000` | Tuning | How much of a file the model sees. All opened files together have to fit into `SUPPORT_MODEL_CONTEXT_TOKENS` |
+| `SUPPORT_CODE_EXPLANATION_MAX_TOKENS` | whole number above 0 | `200` | Tuning | Longest explanation for our team, and longest search. What the model writes beyond it is cut off |
 | `SUPPORT_SORTING_MAX_ATTEMPTS` | whole number above 0 | `3` | Tuning | Failed attempts at sorting a message or sending a reply before a person is told |
 | `SUPPORT_SORTING_RETRY_SECONDS` | number above 0 | `10` | Tuning | Wait after a failed attempt |
 | `SUPPORT_WORKER_POLL_SECONDS` | number above 0 | `1` | Tuning | How often the worker looks for new messages when there are none |
@@ -54,3 +57,5 @@ It has its own settings, in `src/support_tools/settings.py`, and is not given `.
 | `TOOLS_DATABASE_URL` | text (secret) | none | Every environment | Postgres, with the login from `deploy/local/tools-role.sql` |
 | `TOOLS_DATABASE_TIMEOUT_SECONDS` | number above 0 | `5` | Tuning | Longest one connect or one query may take |
 | `TOOLS_KNOWN_ISSUE_LIMIT` | whole number above 0 | `10` | Tuning | How many known issues the model may choose from. More makes a reply slower |
+| `TOOLS_CODE_FOLDER_BY_TENANT` | JSON object | `{}` | Every environment with a client's code | Where the Java code of each client is, such as `{"ten_demo": "/code/java"}`. The server does not start when a folder is missing. A client that is not listed gets no code check |
+| `TOOLS_CODE_FILE_LIMIT` | whole number above 0 | `8` | Tuning | How many files one search in the code finds. More makes the model slower and picks harder |

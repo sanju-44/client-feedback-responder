@@ -47,10 +47,11 @@ def text_to_match(text: str, earlier: Sequence[StoredMessage], max_characters: i
 
 def _thread(earlier: Sequence[StoredMessage], max_characters: int) -> str:
     return "\n".join(
-        f"{message.sender_name}: {_shorten(text_with_image(message), max_characters)}"
+        f"{message.sender_name}: {shorten(text_with_image(message), max_characters)}"
         for message in earlier
     )
 
 
-def _shorten(text: str, max_characters: int) -> str:
+def shorten(text: str, max_characters: int) -> str:
+    """The text, cut to `max_characters` when it is longer."""
     return text if len(text) <= max_characters else f"{text[:max_characters]}{_SHORTENED}"

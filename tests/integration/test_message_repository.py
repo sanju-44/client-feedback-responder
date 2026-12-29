@@ -244,6 +244,39 @@ async def test_solved_issue_needs_no_person_and_other_messages_stay_as_they_are(
     ]
 
 
+async def test_code_finding_is_saved_with_its_message_only(repository: MessageRepository) -> None:
+    group = await saved_group(repository)
+    unknown_problem = MessageOutcome(
+        label=MessageLabel.ISSUE, needs_person=True, needs_code_check=True
+    )
+    for channel_message_id in ("m1", "m2"):
+        issue = await repository.save_message(
+            group, incoming_message(channel_message_id=channel_message_id), gets_reply=True
+        )
+        await repository.save_outcome(issue, unknown_problem)
+
+    waiting = await repository.next_code_check()
+    assert waiting is not None
+    await repository.save_code_finding(waiting, "Free from 100 euros.")
+
+    first, second = await repository.list_messages(group, limit=10)
+    assert waiting.message_id == first.message_id
+    assert (first.needs_code_check, first.code_finding) == (False, "Free from 100 euros.")
+    assert (second.needs_code_check, second.code_finding) == (True, None)
+    assert first.needs_person
+
+    good_news = await repository.save_message(
+        group, incoming_message("It works now", channel_message_id="m3"), gets_reply=True
+    )
+    await repository.save_outcome(
+        good_news,
+        MessageOutcome(
+            label=MessageLabel.SOLVED, needs_person=False, solved_message_ids=(second.message_id,)
+        ),
+    )
+    assert await repository.next_code_check() is None
+
+
 async def test_failed_attempts_are_counted(repository: MessageRepository) -> None:
     group = await saved_group(repository)
     message = await repository.save_message(group, incoming_message(), gets_reply=True)

@@ -32,6 +32,8 @@ def test_sent_message_is_accepted_and_listed_as_waiting(client: TestClient) -> N
     (listed,) = client.get("/v1/groups/grp_test/messages").json()["messages"]
     assert listed["text"] == MESSAGE["text"]
     assert listed["label"] is None
+    assert listed["code_finding"] is None
+    assert listed["needs_code_check"] is False
     assert "tenant_id" not in listed
 
 

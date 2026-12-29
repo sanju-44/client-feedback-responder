@@ -11,8 +11,10 @@ from starlette.responses import JSONResponse, Response
 
 from group_support_bot.shared.logging import configure_logging
 from group_support_bot.shared.settings import LogLevel
+from support_tools.clients.code_reader import CodeReader
 from support_tools.clients.known_issue_reader import create_reader
 from support_tools.settings import get_tool_server_settings
+from support_tools.tools.code_files import register_code_files
 from support_tools.tools.known_issues import KnownIssueSearch, register_known_issues
 
 
@@ -34,6 +36,9 @@ def create_app(search: KnownIssueSearch | None = None) -> Starlette:
         or create_reader(
             settings.database_url, settings.known_issue_limit, settings.database_timeout_seconds
         ),
+    )
+    register_code_files(
+        server, CodeReader(settings.code_folder_by_tenant, settings.code_file_limit)
     )
     return server.streamable_http_app(
         stateless_http=True,

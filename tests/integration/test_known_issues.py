@@ -66,6 +66,19 @@ async def test_running_tool_server_answers_the_bot() -> None:
     assert await wiring.get_known_issue_source().find_known_issues("ten_nobody", "It broke") == []
 
 
+async def test_running_tool_server_shows_code_to_its_own_client_only() -> None:
+    tool_server = wiring.get_known_issue_source()
+
+    found_files = await tool_server.find_code_files("ten_demo", "delivery fee")
+
+    assert found_files is not None
+    assert found_files[0].file_name == "pricing/delivery/DeliveryFee.java"
+    assert "class DeliveryFee" in await tool_server.read_code_file(
+        "ten_demo", "pricing/delivery/DeliveryFee.java"
+    )
+    assert await tool_server.find_code_files("ten_nobody", "delivery fee") is None
+
+
 async def test_tool_servers_login_cannot_read_or_change_anything_else() -> None:
     connection = await asyncpg.connect(TOOLS_LOGIN)
     try:

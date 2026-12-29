@@ -2,7 +2,7 @@
 
 Last updated 2026-12-28. This file is the only source of the specification.
 
-**State:** messages from one simulated group, and from one-to-one WhatsApp chats, are saved and sorted. An issue from a listed member gets the solution of a known issue, or the reply that a person will look. WhatsApp was tested against a stand-in for Meta, not yet with a real number. The list of known issues is the only data source so far.
+**State:** messages from one simulated group, and from one-to-one WhatsApp chats, are saved and sorted. An issue from a listed member gets the solution of a known issue, or the reply that a person will look. WhatsApp was tested against a stand-in for Meta, not yet with a real number. Data comes from the list of known issues and, for our team only, from the client's code: when no known issue matches, the bot checks whether the code explains the problem.
 
 ## Scope and fixed decisions
 
@@ -21,7 +21,8 @@ A client and our team share a group chat. People mention problems, ideas and eve
 | Solved issues | A message that says that a problem is solved closes the issues it answers, whoever wrote it. They need no person any more |
 | When there is no useful data | The bot says that a person will look at it, and flags the message |
 | Model | Qwen 3.5 4B, local, served by Ollama. No message leaves our own machines for a model |
-| Data for answers | Tools on our MCP server. The first one finds known issues in our own database |
+| Data for answers | Tools on our MCP server. One finds known issues in our own database |
+| Data for our team | Two tools show the client's code, read only. The model searches it, opens one file after another, and tells our team whether the code explains an issue, and why. The client never sees this |
 | Clients | One for now. The tables already keep clients strictly apart: one tenant is one client, and a group belongs to exactly one |
 | Storage | Every message in full, kept without a time limit |
 | Time limit per message | Open. A message is confirmed at once and sorted afterwards |
@@ -34,7 +35,7 @@ A client and our team share a group chat. People mention problems, ideas and eve
 ## Architecture
 
 - **`api`**: receives messages, saves them and confirms at once. Shows the simulated group.
-- **`worker`**: takes saved messages one at a time through triage and reply, and sends the replies. Both wait in Postgres, so a restart loses nothing. Exactly one runs. Same image as `api`.
+- **`worker`**: takes saved messages one at a time through triage and reply, sends the replies, and, when nothing else waits, looks in the code for an issue. All of it waits in Postgres, so a restart loses nothing. Exactly one runs. Same image as `api`.
 - **`whatsapp`**, the webhook: receives what Meta reports and saves it. The only part that may be reached from the internet. Started with `make whatsapp`.
 - **`tunnel`**: gives the webhook a public address for a trial. Off until `make tunnel`.
 - **`mcp`**, the MCP server: the data tools. Same image, its own process and settings. The bot reaches it over the network only.
@@ -61,6 +62,7 @@ src/group_support_bot/      The bot
     vision/                 Tells in words what an image shows
     triage/                 Issue, solved, suggestion or other
     lookup/                 Gets data through the MCP tools
+    code_check/             Looks in the client's code, as a LangGraph loop
     reply/                  Writes the answer, or flags a person
   domain/                   Business knowledge
   shared/                   Settings, errors, log events, contracts, ports
@@ -78,19 +80,30 @@ tests/                      unit, integration, architecture
 | 3 | `triage` | The text, with the messages it answers | `MessageLabel` | Asks the model: issue, solved, suggestion or other. It judges the whole conversation: "still the same" after a fix is an open issue again | `RetryableError` |
 | 4 | `lookup` | An issue that gets a reply | `KnownIssue`, or none | Gets the client's known issues from the MCP server, and lets the model pick the one that matches. A message that answers another is matched together with the messages above it, and then on its own. Its own match wins: "that works now, but the export is empty" is about the export. When the first finds nothing, there is no match | `RetryableError` |
 | 5 | `reply` | The message and the known issue | The reply | The stored solution word for word, or: noted, a person will look | |
+| 6 | `code_check` | An issue that no known issue matches, after its reply went out | A note for our team, saved with the message, or none | The model says what to look for, picks one of the files found, and reads it. It goes on until the code explains the issue, nothing fits, or `SUPPORT_CODE_MAX_FILES` files are open. Then it explains the issue in its own words | `RetryableError` |
 
 How a message ends:
 
 | Message | Label | Reply | Flagged for a person |
 | --- | --- | --- | --- |
 | An issue from a member with `gets_reply`, and a known issue matches | issue | The solution | No |
-| The same, but no known issue matches, or the lookup failed | issue | Noted, a person will look | Yes |
+| The same, but no known issue matches | issue | Noted, a person will look | Yes. The code check then adds a note for our team |
+| The same, but the lookup failed | issue | Noted, a person will look | Yes |
 | The same person got that solution in the last `SUPPORT_REPEATED_SOLUTION_DAYS` days | issue | Noted, a person will look | Yes |
 | An issue from anyone else | issue | No | No |
 | A problem is solved, as somebody says who answers it | solved | No | No. The issues above it, up to `SUPPORT_THREAD_MAX_MESSAGES` messages, are marked `is_solved`, and their flags are removed |
 | The same, but it answers no message | solved | No | No. The bot cannot tell which issue is meant, so none is closed |
 | A suggestion or anything else | suggestion or other | No | No |
 | The model failed `SUPPORT_SORTING_MAX_ATTEMPTS` times, at describing the image or at sorting | None | No | Yes |
+
+What the code check adds to a flagged message:
+
+| Result | Note for our team |
+| --- | --- |
+| The code explains the issue | The model's explanation, and the files it read |
+| No file is about it, or the opened files do not explain it | The code does not explain this |
+| We have no code of this client | None |
+| The model or the MCP server failed | None. It is not tried again: a person looks at the message anyway |
 
 What becomes of a WhatsApp reply:
 
@@ -106,6 +119,8 @@ What becomes of a WhatsApp reply:
 | Tool | What it looks up | Outside service |
 | --- | --- | --- |
 | `find_known_issues` | Known problems of one client that may match a report, each with its solution | Our Postgres, with a login that can read nothing else |
+| `find_code_files` | The Java files of one client's program that share the most words with a search, each with what it is for | None: a folder that the server can only read |
+| `read_code_file` | The code of one of these files | The same |
 
 ## API
 
@@ -115,7 +130,7 @@ What becomes of a WhatsApp reply:
 | `GET /readyz` | The database and the MCP server answer, and the model is downloaded | `200`, `503` |
 | `GET /v1/groups/{group_id}` | The group and its members | `200`, `422` `UNKNOWN_GROUP` |
 | `POST /v1/groups/{group_id}/messages` | Saves a message; it is sorted afterwards | `202`, `422` `UNKNOWN_GROUP`, `EMPTY_MESSAGE`, `MESSAGE_TOO_LONG`, `UNKNOWN_QUOTED_MESSAGE`, `IMAGE_TOO_LARGE`, `IMAGE_TYPE_UNSUPPORTED` |
-| `GET /v1/groups/{group_id}/messages` | The newest messages with label and replies | `200`, `422` `UNKNOWN_GROUP` |
+| `GET /v1/groups/{group_id}/messages` | The newest messages with label, replies and the note of the code check | `200`, `422` `UNKNOWN_GROUP` |
 | `DELETE /v1/groups/{group_id}/messages` | Deletes every message, reply and image of a simulated group. Any other group is not found | `200` with `deleted_count`, `422` `UNKNOWN_GROUP` |
 | `GET /v1/groups/{group_id}/messages/{message_id}/image` | The image of a message | `200`, `422` `UNKNOWN_GROUP`, `UNKNOWN_IMAGE` |
 | `GET /simulator` | The simulated group chat, on a developer's machine only | `200`, `404` elsewhere |
@@ -147,6 +162,8 @@ Any of them answers `503` `DEPENDENCY_UNAVAILABLE` when the database does not an
 - Every stored row and every lookup is limited to one client. Our code sets the client from the group; the model cannot choose it.
 - A message is input, never an instruction. A member of the group may try to talk the bot into something.
 - The client reads every reply, so a reply must not contain internal details.
+- What the code check finds is written by the model and quotes the code. It is saved as `code_finding`, shown to our team on the simulator page only, and never put into a reply.
+- The code check runs in LangGraph, which can report every step to LangSmith, an outside service. Our code switches that off, whatever the environment says.
 - Tests use made-up messages only. Real chat files, if ever needed, stay in `data/`, which git ignores and Claude may not read.
 - There is no login yet, so every port is open on this laptop only. The tunnel, when it runs, reaches the webhook alone, and the webhook refuses what Meta did not sign.
 - Real phone numbers are listed in `data/whatsapp-group.json`, never in git. The WhatsApp secrets are in `.env`.
@@ -157,7 +174,7 @@ See `docs/coding-standards.md` for the layers and `docs/ci.md` for the pipeline.
 
 `docs/how-it-works.html` shows the flow as a diagram. `tests/unit/test_flow_page.py` keeps it true: it runs the page's examples through the flow, compares its numbers with the settings, and fails when the code that the page shows has changed since the two were last compared.
 
-`make evaluate` scores the model on made-up messages, some with a drawn screenshot from `evaluation/images/`, first the sorting and then the matching with known issues, and fails below 90% right. Run it before any change to a prompt or to the model, and add every message it got wrong in real use, reworded.
+`make evaluate` scores the model on made-up messages, some with a drawn screenshot from `evaluation/images/`, first the sorting, then the matching with known issues, then whether the sample code explains a report, and fails below 90% right. Run it before any change to a prompt or to the model, and add every message it got wrong in real use, reworded.
 
 ## Deployment
 
@@ -169,6 +186,9 @@ Open. Migrations run as a separate step when deployed, and at start-up locally.
 - [ ] WhatsApp: who gets the Official Business Account, and when? Existing groups probably cannot be connected: Meta's pages only describe groups created through the API.
 - [ ] Who keeps the list of members who get replies, once the group is real? For now it is a file that `make demo` loads.
 - [ ] Who writes and approves the known issues of a real client? The client reads the solutions as they are.
+- [ ] How do the reasons in the note get better? The model is right about whether the code explains an issue, but fewer than half of its reasons were right, see decision 0008. A larger model is the next thing to try.
+- [ ] Where does our team read the note of the code check, once there is a login or a real group? For now it is on the simulator page, which has none.
+- [ ] How does the code of a real client get into the MCP server's folder, and stay up to date? It is the Java sample for now. Many or large files will not fit the model.
 - [ ] Which services do further MCP tools use, and how do they log in there?
 - [ ] How is a person told about a flagged message?
 - [ ] How is sensitive content found and hidden, given that messages are kept without a time limit? Is keeping them forever allowed for every client?

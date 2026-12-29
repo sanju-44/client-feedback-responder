@@ -250,6 +250,7 @@ class MessageRepository:
                     label=outcome.label,
                     needs_person=outcome.needs_person,
                     known_issue_id=outcome.known_issue_id,
+                    needs_code_check=outcome.needs_code_check,
                 )
                 .returning(MessageRow.message_id)
             )
@@ -264,7 +265,7 @@ class MessageRepository:
                     MessageRow.group_id == message.group_id,
                     MessageRow.message_id.in_(outcome.solved_message_ids),
                 )
-                .values(is_solved=True, needs_person=False)
+                .values(is_solved=True, needs_person=False, needs_code_check=False)
             )
 
     async def has_answered_with(
@@ -283,6 +284,27 @@ class MessageRepository:
                 .limit(1)
             )
             return earlier is not None
+
+    async def next_code_check(self) -> StoredMessage | None:
+        async with open_transaction(self._engine) as session:
+            row = await session.scalar(
+                select(MessageRow)
+                .where(MessageRow.needs_code_check)
+                .order_by(MessageRow.created_at)
+                .limit(1)
+            )
+            return None if row is None else _to_contract(row)
+
+    async def save_code_finding(self, message: StoredMessage, finding: str | None) -> None:
+        async with open_transaction(self._engine) as session:
+            await session.execute(
+                update(MessageRow)
+                .where(
+                    MessageRow.tenant_id == message.tenant_id,
+                    MessageRow.message_id == message.message_id,
+                )
+                .values(needs_code_check=False, code_finding=finding)
+            )
 
     async def claim_next_reply(self) -> OutgoingReply | None:
         async with open_transaction(self._engine) as session:
@@ -417,6 +439,8 @@ def _to_contract(row: MessageRow) -> StoredMessage:
         label=None if row.label is None else MessageLabel(row.label),
         needs_person=row.needs_person,
         is_solved=row.is_solved,
+        needs_code_check=row.needs_code_check,
+        code_finding=row.code_finding,
         reply_to_message_id=row.reply_to_message_id,
         delivery_status=(
             None if row.delivery_status is None else DeliveryStatus(row.delivery_status)

@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import PositiveFloat, PositiveInt
+from pydantic import DirectoryPath, PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,6 +21,10 @@ class ToolServerSettings(BaseSettings):
     database_url: str
     database_timeout_seconds: PositiveFloat = 5
     known_issue_limit: PositiveInt = 10
+
+    # Where the code of each client's program is. A client that is not in it has no code to look at.
+    code_folder_by_tenant: dict[str, DirectoryPath] = {}
+    code_file_limit: PositiveInt = 8
 
 
 @lru_cache

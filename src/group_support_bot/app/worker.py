@@ -1,5 +1,6 @@
 """The background worker: `python -m group_support_bot.app.worker`. Sorts saved messages one at a
-time and sends the replies. Both wait in Postgres, so a restart loses nothing. Run exactly one.
+time, sends the replies, and looks in the code for issues without a known solution. All of it waits
+in Postgres, so a restart loses nothing. Run exactly one.
 """
 
 import asyncio
@@ -14,6 +15,7 @@ from group_support_bot.app.wiring import (
     get_language_model,
     get_message_store,
 )
+from group_support_bot.pipeline.code_check import check_next_code
 from group_support_bot.pipeline.message_flow import FlowResult, process_next_message
 from group_support_bot.pipeline.reply_delivery import deliver_next_reply
 from group_support_bot.shared.errors import RetryableError, StageError
@@ -21,6 +23,7 @@ from group_support_bot.shared.log_events import LogEvent, scrub_error, scrub_sta
 from group_support_bot.shared.logging import configure_logging
 from group_support_bot.shared.ports import (
     ChatChannel,
+    CodeSource,
     KnownIssueSource,
     LanguageModel,
     MessageStore,
@@ -32,10 +35,12 @@ async def work_once(
     store: MessageStore,
     model: LanguageModel,
     source: KnownIssueSource,
+    code_source: CodeSource,
     channel: ChatChannel | None,
     settings: Settings,
 ) -> float:
     """Sends one reply, sorts one message, and returns how many seconds to wait before the next.
+    Looks in the code only when no reply and no message waits, because that takes long.
 
     Without a channel, replies wait until WhatsApp is set up.
     """
@@ -44,6 +49,8 @@ async def work_once(
         if channel is not None:
             results.add(await deliver_next_reply(store, channel, settings.sorting_max_attempts))
         results.add(await process_next_message(store, model, source, settings))
+        if results == {FlowResult.NOTHING_WAITING}:
+            results = {await check_next_code(store, code_source, model, settings)}
     except StageError as error:
         structlog.get_logger().warning(LogEvent.WORKER_PAUSED, reason_code=error.reason)
         return settings.sorting_retry_seconds
@@ -70,6 +77,7 @@ async def run_worker(settings: Settings) -> None:
                 get_message_store(),
                 get_language_model(),
                 get_known_issue_source(),
+                get_known_issue_source(),  # the same MCP server has the code
                 get_chat_channel(),
                 settings,
             )

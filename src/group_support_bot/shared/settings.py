@@ -91,6 +91,12 @@ class Settings(BaseSettings):
     # solution once more.
     repeated_solution_days: PositiveInt = 7
 
+    # The code check: how many files the model may open for one issue, how much of each it sees, and
+    # how long its explanation may be. All of it has to fit into `model_context_tokens`.
+    code_max_files: PositiveInt = 4
+    code_file_max_characters: PositiveInt = 5000
+    code_explanation_max_tokens: PositiveInt = 200
+
     sorting_max_attempts: PositiveInt = 3
     sorting_retry_seconds: PositiveFloat = 10
     worker_poll_seconds: PositiveFloat = 1

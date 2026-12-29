@@ -10,6 +10,7 @@ from typing import Protocol
 from group_support_bot.shared.contracts import (
     ChannelName,
     ChannelUpdate,
+    CodeFile,
     FailedDelivery,
     Group,
     IncomingMessage,
@@ -46,10 +47,28 @@ class LanguageModel(Protocol):
         """What the image shows. Raises RetryableError when there is no answer."""
         ...
 
+    async def write(self, instructions: str, text: str, max_tokens: int) -> str:
+        """A few words or sentences about the text. Raises RetryableError when there is no answer.
+        They are for our own code and our team, never for a client.
+        """
+        ...
+
 
 class KnownIssueSource(Protocol):
     async def find_known_issues(self, tenant_id: str, text: str) -> list[KnownIssue]:
         """Known issues of this client that may match the text, the likeliest first."""
+        ...
+
+
+class CodeSource(Protocol):
+    async def find_code_files(self, tenant_id: str, words: str) -> list[CodeFile] | None:
+        """Files of this client's program that may be about these words, the likeliest first. None
+        when we have no code of this client.
+        """
+        ...
+
+    async def read_code_file(self, tenant_id: str, file_name: str) -> str:
+        """The code of one file that was found."""
         ...
 
 
@@ -106,6 +125,14 @@ class MessageStore(Protocol):
         self, message: StoredMessage, known_issue_id: str, within_days: int
     ) -> bool:
         """Whether this sender got the same solution in this group before."""
+        ...
+
+    async def next_code_check(self) -> StoredMessage | None:
+        """The oldest issue of any client that still has to be looked up in the code."""
+        ...
+
+    async def save_code_finding(self, message: StoredMessage, finding: str | None) -> None:
+        """Ends the code check of a message. None when there is nothing to tell."""
         ...
 
     async def claim_next_reply(self) -> OutgoingReply | None:

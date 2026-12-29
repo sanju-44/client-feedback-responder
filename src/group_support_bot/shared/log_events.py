@@ -16,6 +16,8 @@ class LogEvent(StrEnum):
     API_REQUEST = "api.request"
     MESSAGE_SORTED = "message.sorted"
     MESSAGE_SORT_FAILED = "message.sort_failed"
+    CODE_CHECKED = "code.checked"
+    CODE_CHECK_FAILED = "code.check_failed"
     LOOKUP_FAILED = "lookup.failed"
     LOOKUP_REPEATED = "lookup.repeated"
     MESSAGE_IGNORED = "message.ignored"

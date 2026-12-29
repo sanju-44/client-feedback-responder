@@ -394,6 +394,7 @@
                   "const sent = pm.response.json().messages;",
                   "pm.test('the answer shows what it answers', () => pm.expect(sent.find(m => m.message_id === pm.environment.get('answerId')).reply_to_message_id).to.eql(pm.environment.get('repeatedMessageId')));",
                   "pm.test('no issue is solved yet', () => pm.expect(sent.every(m => m.is_solved === false)).to.eql(true));",
+                  "pm.test('a client without code has no code finding', () => pm.expect(sent.every(m => m.code_finding === null)).to.eql(true));",
                   "pm.test('the image is listed', () => pm.expect(sent.find(m => m.message_id === pm.environment.get('imageMessageId')).has_image).to.eql(true));"
                 ]
               }

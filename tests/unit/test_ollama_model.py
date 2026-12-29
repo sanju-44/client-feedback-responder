@@ -62,6 +62,21 @@ async def test_model_sees_the_image_and_its_description_has_a_limit() -> None:
     assert "format" not in sent
 
 
+async def test_written_answer_is_free_text_with_a_limit() -> None:
+    requests: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return chat_response("Free from 100 euros.")
+
+    written = await model_answering(answer).write("Explain.", "The code", max_tokens=50)
+
+    assert written == "Free from 100 euros."
+    sent = json.loads(requests[0].content)
+    assert sent["options"]["num_predict"] == 50
+    assert "format" not in sent
+
+
 async def test_image_that_the_model_server_refuses_can_be_tried_again() -> None:
     with pytest.raises(RetryableError) as raised:
         await model_answering(lambda _: httpx.Response(400)).describe("Tell.", PNG_IMAGE)

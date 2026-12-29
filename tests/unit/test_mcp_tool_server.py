@@ -5,6 +5,7 @@ from mcp.server.mcpserver import Context, MCPServer
 
 from group_support_bot.adapters import mcp_tool_server
 from group_support_bot.adapters.mcp_tool_server import McpToolServer
+from group_support_bot.shared.contracts import CodeFile
 from group_support_bot.shared.errors import ReasonCode, RetryableError
 from tests.unit.fakes import LOGIN_ISSUE
 
@@ -23,6 +24,16 @@ def tool_server_answering(monkeypatch: pytest.MonkeyPatch, answer: Any) -> McpTo
         if isinstance(answer, Exception):
             raise answer
         return {"result": answer}
+
+    @server.tool()
+    async def find_code_files(words: str, context: Context) -> dict[str, Any]:
+        assert words == "delivery"
+        return await find_known_issues("", context)
+
+    @server.tool()
+    async def read_code_file(file_name: str, context: Context) -> dict[str, Any]:
+        assert file_name == "Fee.java"
+        return await find_known_issues("", context)
 
     real_client = mcp_tool_server.Client
     monkeypatch.setattr(mcp_tool_server, "Client", lambda _, **options: real_client(server))
@@ -56,3 +67,24 @@ async def test_unreachable_tool_server_can_be_tried_again() -> None:
         await McpToolServer("http://127.0.0.1:1", timeout_seconds=2).find_known_issues("t", "text")
 
     assert raised.value.reason is ReasonCode.DEPENDENCY_UNAVAILABLE
+
+
+async def test_code_files_and_their_code_are_read_from_the_tools(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    file = CodeFile(file_name="Fee.java", summary="The delivery fee.", matching_line="class Fee {}")
+
+    searching = tool_server_answering(monkeypatch, [file.model_dump()])
+    assert await searching.find_code_files("ten_test", "delivery") == [file]
+    monkeypatch.undo()
+    reading = tool_server_answering(monkeypatch, "class Fee {}")
+    assert await reading.read_code_file("ten_test", "Fee.java") == "class Fee {}"
+
+
+async def test_code_file_that_is_gone_is_an_unusable_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with pytest.raises(RetryableError) as raised:
+        await tool_server_answering(monkeypatch, None).read_code_file("ten_test", "Fee.java")
+
+    assert raised.value.reason is ReasonCode.TOOL_ANSWER_UNUSABLE

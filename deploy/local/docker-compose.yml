@@ -38,6 +38,9 @@ services:
     environment:
       TOOLS_ALLOWED_HOSTS: '["mcp:*", "localhost:*", "127.0.0.1:*"]'
       TOOLS_DATABASE_URL: postgresql+asyncpg://support_tools:support-tools-local@postgres:5432/group_support_bot
+      # The demo client's program: the made-up Java sample.
+      TOOLS_CODE_FOLDER_BY_TENANT: '{"ten_demo": "/code/java"}'
+    volumes: [./sample-code/java:/code/java:ro]
     ports: ["127.0.0.1:8100:8100"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8100/healthz', timeout=2)"]

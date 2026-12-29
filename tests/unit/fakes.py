@@ -1,10 +1,11 @@
 """Small stand-ins for the ports, and made-up chat data."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
 from group_support_bot.shared.contracts import (
     ChannelName,
+    CodeFile,
     FailedDelivery,
     Group,
     GroupMember,
@@ -89,11 +90,16 @@ class FakeModel:
     """Gives fixed answers in order, and repeats the last one. An error is raised instead."""
 
     def __init__(
-        self, *answers: str | RetryableError, description: str | RetryableError = "A made-up page"
+        self,
+        *answers: str | RetryableError,
+        description: str | RetryableError = "A made-up page",
+        written: str = "Delivery is free from 100 euros.",
     ) -> None:
         self._answers = list(answers)
         self._description = description
+        self._written = written
         self.texts: list[str] = []
+        self.writing_texts: list[str] = []
         self.images: list[bytes] = []
 
     async def choose(self, instructions: str, text: str, options: Sequence[str]) -> str:
@@ -108,6 +114,10 @@ class FakeModel:
         if isinstance(self._description, RetryableError):
             raise self._description
         return self._description
+
+    async def write(self, instructions: str, text: str, max_tokens: int) -> str:
+        self.writing_texts.append(text)
+        return self._written
 
 
 class FakeSource:
@@ -125,6 +135,33 @@ class FakeSource:
         if self._error is not None:
             raise self._error
         return self._known_issues
+
+
+class FakeCode:
+    """The made-up program of one client, or a fixed error. Nobody else has code."""
+
+    def __init__(
+        self, code_by_name: Mapping[str, str], error: RetryableError | None = None
+    ) -> None:
+        self._code_by_name = code_by_name
+        self._error = error
+        self.opened: list[str] = []
+
+    async def find_code_files(self, tenant_id: str, words: str) -> list[CodeFile] | None:
+        """Every file, whatever the words are."""
+        if self._error is not None:
+            raise self._error
+        if tenant_id != "ten_test":
+            return None
+        return [
+            CodeFile(file_name=name, summary=f"About {name}", matching_line=code)
+            for name, code in self._code_by_name.items()
+        ]
+
+    async def read_code_file(self, tenant_id: str, file_name: str) -> str:
+        assert tenant_id == "ten_test"
+        self.opened.append(file_name)
+        return self._code_by_name[file_name]
 
 
 class FakeStore:
@@ -192,7 +229,9 @@ class FakeStore:
     async def save_outcome(self, message: StoredMessage, outcome: MessageOutcome) -> None:
         self.outcomes[message.message_id] = outcome
         self.messages = [
-            saved.model_copy(update={"label": outcome.label})
+            saved.model_copy(
+                update={"label": outcome.label, "needs_code_check": outcome.needs_code_check}
+            )
             if saved.message_id == message.message_id
             else saved
             for saved in self.messages
@@ -202,6 +241,13 @@ class FakeStore:
         self, message: StoredMessage, known_issue_id: str, within_days: int
     ) -> bool:
         return any(outcome.known_issue_id == known_issue_id for outcome in self.outcomes.values())
+
+    async def next_code_check(self) -> StoredMessage | None:
+        return next((message for message in self.messages if message.needs_code_check), None)
+
+    async def save_code_finding(self, message: StoredMessage, finding: str | None) -> None:
+        checked = message.model_copy(update={"needs_code_check": False, "code_finding": finding})
+        self.messages[self.messages.index(message)] = checked
 
     async def claim_next_reply(self) -> OutgoingReply | None:
         return self.waiting_replies.pop(0) if self.waiting_replies else None

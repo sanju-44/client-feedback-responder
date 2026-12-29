@@ -60,6 +60,11 @@ class OllamaModel:
         question = {"content": "The picture.", "images": [base64.b64encode(image).decode()]}
         return await self._ask(instructions, question, {"options": self._description_options})
 
+    async def write(self, instructions: str, text: str, max_tokens: int) -> str:
+        """A few words or sentences about the text, cut off at `max_tokens`."""
+        options = {**self._choice_options, "num_predict": max_tokens}
+        return await self._ask(instructions, {"content": text}, {"options": options})
+
     async def _ask(
         self, instructions: str, question: dict[str, Any], settings: dict[str, Any]
     ) -> str:

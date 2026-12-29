@@ -67,7 +67,8 @@ class GroupResponse(BaseModel):
 
 class MessageResponse(BaseModel):
     """`label` is empty while a message waits, for the bot's replies, and when sorting failed.
-    `is_solved` is for an issue: somebody who answered it said that it is solved.
+    `is_solved` is for an issue: somebody who answered it said that it is solved. `code_finding` is
+    for our team only: whether the client's code explains an issue, in the model's words.
     """
 
     message_id: str
@@ -81,6 +82,8 @@ class MessageResponse(BaseModel):
     label: MessageLabel | None
     needs_person: bool
     is_solved: bool
+    needs_code_check: bool
+    code_finding: str | None
     reply_to_message_id: str | None
     delivery_status: DeliveryStatus | None
 
