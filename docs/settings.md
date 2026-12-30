@@ -57,7 +57,7 @@ It has its own settings, in `src/support_tools/settings.py`, and is not given `.
 | `TOOLS_DATABASE_URL` | text (secret) | none | Every environment | Postgres, with the login from `deploy/local/tools-role.sql` |
 | `TOOLS_DATABASE_TIMEOUT_SECONDS` | number above 0 | `5` | Tuning | Longest one connect or one query may take |
 | `TOOLS_KNOWN_ISSUE_LIMIT` | whole number above 0 | `10` | Tuning | How many known issues the model may choose from. More makes a reply slower |
-| `TOOLS_CODE_FOLDER_BY_TENANT` | JSON object | `{}` | Every environment with a client's code | Where the Java code of each client is, such as `{"ten_demo": "/code/java"}`. `make code-index` puts it into the index. The server does not start when a folder is missing. A client that is not listed gets no code check |
+| `TOOLS_CODE_FOLDER_BY_TENANT` | JSON object | `{}` | Every environment with a client's code | Where the code of each client is, in Java, Python or JavaScript (the endings of the files tell which), such as `{"ten_demo": "/code/java"}`. `make code-index` puts it into the index. The server does not start when a folder is missing. A client that is not listed gets no code check |
 | `TOOLS_CODE_CHUNK_MAX_CHARACTERS` | whole number above 0 | `4000` | Tuning | Longest piece of code that gets one embedding. A longer method becomes several. It has to fit into `TOOLS_EMBEDDING_CONTEXT_TOKENS` |
 | `TOOLS_EMBEDDING_MODEL_URL` | text | none | Every environment | Address of the server of the embedding model (Ollama), without a closing slash |
 | `TOOLS_EMBEDDING_MODEL_NAME` | text | none | Every environment | The model that finds code by its meaning. `make model` downloads the one in the compose file. Another one may need a migration, see decision 0010 |

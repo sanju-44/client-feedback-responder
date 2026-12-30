@@ -169,12 +169,13 @@ async def test_command_indexes_the_folder_of_each_client_with_the_real_model(
 ) -> None:
     tenant_id = await saved_tenant(repository)
     (tmp_path / "shop").mkdir()
-    for name, code in (
-        ("Address", "String street() { return street; }"),
-        ("Parcel", "boolean isAllowed(int grams) { return grams <= 20_000; }"),
+    for file_name, code in (
+        ("Address.java", "class Address { String street() { return street; } }"),
+        ("parcel.py", "def is_allowed(grams: int) -> bool:\n    return grams <= 20_000"),
+        ("customer.js", "export const fullName = (first, last) => `${first} ${last}`;"),
+        ("weight.py", '"""The weight of an order."""'),
     ):
-        file = tmp_path / "shop" / f"{name}.java"
-        file.write_text(f"class {name} {{ {code} }}", encoding="utf-8")
+        (tmp_path / "shop" / file_name).write_text(code, encoding="utf-8")
     (tmp_path / "notes.txt").write_text("weight", encoding="utf-8")
     monkeypatch.setenv("TOOLS_DATABASE_URL", TEST_DATABASE_URL)
     monkeypatch.setenv("TOOLS_EMBEDDING_MODEL_URL", "http://localhost:11434")
@@ -187,7 +188,6 @@ async def test_command_indexes_the_folder_of_each_client_with_the_real_model(
     finally:
         get_tool_server_settings.cache_clear()
 
-    assert await names_found(index, tenant_id, "It says my order is too heavy") == [
-        "shop/Parcel.java",
-        "shop/Address.java",
-    ]
+    found = await names_found(index, tenant_id, "It says my order is too heavy")
+    assert found[0] == "shop/parcel.py"
+    assert sorted(found) == ["shop/Address.java", "shop/customer.js", "shop/parcel.py"]

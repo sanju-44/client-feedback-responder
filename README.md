@@ -53,7 +53,7 @@ Open http://localhost:8000/simulator, choose who you are and write a message. Th
 
 Who gets replies is set in `deploy/local/demo-group.json` with `gets_reply`. Change it, then run `make demo` again. Use made-up names only: the file is in git.
 
-When no known issue matches, the bot also looks in the demo client's code, the Java version in `sample-code/`. After one to two minutes, a note for our team appears below the message: whether the code explains it, and why. Take the reason as a hint: about half of them were right when we tried it. Try “An order of 1000 pens is refused, why?”. After a change in that code, run `make code-index`.
+When no known issue matches, the bot also looks in the demo client's code, the Java version in `sample-code/`. After one to two minutes, a note for our team appears below the message: whether the code explains it, and why. Take the reason as a hint: about half of them were right when we tried it. Try “An order of 1000 pens is refused, why?”. After a change in that code, run `make code-index`. It reads Python and JavaScript code too, see `TOOLS_CODE_FOLDER_BY_TENANT` in `docs/settings.md`.
 
 The bot answers from the known issues in `deploy/local/demo-known-issues.json`. Change them and run `make demo` again. For a real client, keep the list in `data/` and run `make known-issues known_issues=data/known-issues.json`; its `tenant_id` must be the one in the group's file. The client reads the solutions as they are, so keep internal details out.
 

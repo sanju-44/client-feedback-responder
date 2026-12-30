@@ -119,7 +119,7 @@ What becomes of a WhatsApp reply:
 | Tool | What it looks up | Outside service |
 | --- | --- | --- |
 | `find_known_issues` | Known problems of one client that may match a report, each with its solution | Our Postgres, with a login that reads these and the index of the code, never a message |
-| `find_code_files` | The Java files of one client's program with the methods closest to a search, by their words and by their meaning, the closest first | The index in our Postgres, the embedding model, and a folder that the server can only read |
+| `find_code_files` | The files of one client's program, in Java, Python or JavaScript, with the methods closest to a search, by their words and by their meaning, the closest first | The index in our Postgres, the embedding model, and a folder that the server can only read |
 | `read_code_file` | The code of one of these files. Of a long one, the fields and the methods that are about the search | The folder |
 
 ## API

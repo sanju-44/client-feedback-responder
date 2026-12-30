@@ -1,6 +1,6 @@
 # 0009: An index of the client's code
 
-Date: 2026-12-29. Status: accepted. Changes the search of decision 0008. Decision 0010 adds the search by meaning.
+Date: 2026-12-29. Status: accepted. Changes the search of decision 0008. Decision 0010 adds the search by meaning, and decision 0011 other languages than Java.
 
 ## Decision
 

@@ -273,7 +273,7 @@ footer p+p{margin-top:10px}
 <div>
 <h2>When no known issue matches, the bot looks in the code</h2>
 <p>This happens after the reply went out, and only when no other message waits, because it takes a minute or more. The result is a note for our own team. It never goes into the group: the AI model writes it in its own words, and it quotes the code.</p>
-<p>For now, the code is the made-up Java program in <code>sample-code/java</code>. The bot reads it and never runs it.</p>
+<p>For now, the code is the made-up Java program in <code>sample-code/java</code>. The bot reads it and never runs it. It can read Python and JavaScript too: the ending of each file tells which language it is.</p>
 <p><code>pipeline/code_check.py</code> <code>modules/code_check/api.py</code> <code>domain/code_rules.py</code></p>
 </div>
 <div class="flow"><ol>
@@ -470,11 +470,11 @@ footer p+p{margin-top:10px}
   "src/group_support_bot/pipeline/reply_delivery.py": "6ef97ee7643b",
   "src/group_support_bot/shared/contracts.py": "5a83ce75f86e",
   "src/group_support_bot/shared/settings.py": "1513ea21266b",
-  "src/support_tools/clients/code_index.py": "4845c844a1b7",
-  "src/support_tools/clients/code_reader.py": "cb48e7c7c317",
+  "src/support_tools/clients/code_index.py": "791df509c243",
+  "src/support_tools/clients/code_reader.py": "c3b11dbfdcb8",
+  "src/support_tools/clients/code_splitter.py": "31a768ef080b",
   "src/support_tools/clients/database.py": "b23ccc3c8608",
   "src/support_tools/clients/embedding_model.py": "d04cb17ad2f7",
-  "src/support_tools/clients/java_code.py": "d82ba7999bdb",
   "src/support_tools/clients/known_issue_reader.py": "9fe86a149e2e",
   "src/support_tools/index_code.py": "2d6ec0f91a3d",
   "src/support_tools/server.py": "1c768c55e412",

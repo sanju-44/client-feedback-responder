@@ -11,7 +11,7 @@ from sqlalchemy.exc import OperationalError
 from starlette.testclient import TestClient
 
 from group_support_bot.shared.contracts import KnownIssue
-from support_tools.clients.code_reader import CodeReader
+from support_tools.clients.code_reader import CodeReader, split_files
 from support_tools.server import create_app
 from support_tools.settings import get_tool_server_settings
 from support_tools.tools.code_files import CodeFolder, register_code_files
@@ -134,6 +134,8 @@ def program(tmp_path: Path) -> Path:
     (folder / "delivery" / "Fee.java").write_text("class Fee {}", encoding="utf-8")
     (folder / "Main.java").write_text("class Main { void a() {} }", encoding="utf-8")
     (folder / "Plain.java").write_text("class Plain {}", encoding="utf-8")
+    (folder / "fees.py").write_text("FEE = 5", encoding="utf-8")
+    (folder / "fees.js").write_text("const FEE = 5;", encoding="utf-8")
     (folder / "notes.txt").write_text("a private value", encoding="utf-8")
     return folder
 
@@ -158,6 +160,24 @@ async def call_code_tool(
     async with Client(server) as client:
         answer = await client.call_tool(tool_name, dict(inputs), meta={"tenant_id": tenant_id})
         return answer.is_error, answer.structured_content
+
+
+def test_every_code_file_of_the_clients_own_is_split(program: Path) -> None:
+    (program / "delivery" / "__init__.py").write_text('"""Delivery."""', encoding="utf-8")
+    for foreign in ("node_modules/a.js", "web/dist/a.js", ".venv/a.py", "venv/a.py", "a.min.js"):
+        (program / foreign).parent.mkdir(parents=True, exist_ok=True)
+        (program / foreign).write_text("A = 1", encoding="utf-8")
+
+    chunks_by_file = dict(split_files(program, chunk_max_characters=100))
+
+    assert chunks_by_file == {
+        "Main.java": ["class Main {  }", "void a() {}"],
+        "Plain.java": ["class Plain {}"],
+        "delivery/Fee.java": ["class Fee {}"],
+        "delivery/__init__.py": [],
+        "fees.js": ["const FEE = 5;"],
+        "fees.py": ["FEE = 5"],
+    }
 
 
 async def test_code_files_are_found_in_the_order_of_the_index(program: Path) -> None:
@@ -204,6 +224,8 @@ async def test_code_that_is_not_in_the_index_is_no_code_and_is_logged(
     [
         ("Plain.java", "ten_test", "class Plain {}"),
         ("Plain.java", "ten_other", None),
+        ("fees.py", "ten_test", "FEE = 5"),
+        ("fees.js", "ten_test", "const FEE = 5;"),
         ("Unknown.java", "ten_test", None),
         ("delivery", "ten_test", None),
         ("notes.txt", "ten_test", None),
@@ -212,7 +234,7 @@ async def test_code_that_is_not_in_the_index_is_no_code_and_is_logged(
         ("{outside}/secret.java", "ten_test", None),
     ],
 )
-async def test_only_a_java_file_in_the_clients_folder_is_read(
+async def test_only_a_code_file_in_the_clients_folder_is_read(
     program: Path, file_name: str, tenant_id: str, expected: str | None
 ) -> None:
     inputs: dict[str, str | int] = {

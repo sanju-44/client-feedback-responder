@@ -50,3 +50,4 @@ Add one line per dependency added later: date, package, why.
 | 2026-12-29 | tree-sitter | Splits code into its methods, see 0009 |
 | 2026-12-29 | tree-sitter-java | What tree-sitter needs to read Java |
 | 2026-12-29 | pgvector | The column type for embeddings, see 0010 |
+| 2026-12-30 | tree-sitter-python, tree-sitter-javascript | The same for Python and JavaScript, see 0011 |

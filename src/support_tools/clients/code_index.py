@@ -9,7 +9,7 @@ from typing import Protocol
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from support_tools.clients.java_code import weigh_words, words_in
+from support_tools.clients.code_splitter import weigh_words, words_in
 
 # A word of the file's name counts this many times.
 _NAME_FACTOR = 4

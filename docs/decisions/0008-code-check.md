@@ -1,6 +1,6 @@
 # 0008: Looking in the client's code
 
-Date: 2026-12-29. Status: accepted. The search changed with decision 0009, and the model no longer picks files since decision 0010.
+Date: 2026-12-29. Status: accepted. The search changed with decision 0009, and the model no longer picks files since decision 0010. Decision 0011 adds Python and JavaScript.
 
 ## Decision
 
